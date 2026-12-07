@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 
 const source = new URL('../dist/', import.meta.url);
 const output = new URL('../public/', import.meta.url);
@@ -7,6 +7,12 @@ await mkdir(output, { recursive: true });
 await rm(new URL(domainRouting ? 'index.html' : 'grantt.html', output), { force: true });
 for (const file of await readdir(source, { withFileTypes: true })) {
   if (!file.isFile()) continue;
-  const destination = domainRouting && file.name === 'index.html' ? 'grantt.html' : file.name;
-  await copyFile(new URL(file.name, source), new URL(destination, output));
+  const input = new URL(file.name, source);
+  if (domainRouting && file.name === 'index.html') {
+    const html = await readFile(input, 'utf8');
+    await writeFile(new URL('grantt.html', output),
+      html.replace('</head>', '<meta name="robots" content="noindex">\n</head>'));
+  } else {
+    await copyFile(input, new URL(file.name, output));
+  }
 }
