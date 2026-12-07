@@ -1,9 +1,31 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build -- --domain-routing",
   "outputDirectory": "public",
+  "functions": {
+    "api/newman-site.mjs": { "includeFiles": "dist/index.html" }
+  },
+  "headers": [
+    {
+      "source": "/:path*",
+      "missing": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/grantt.html",
+      "has": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    }
+  ],
   "rewrites": [
+    { "source": "/", "has": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }], "destination": "/api/newman-site?resource=home" },
+    { "source": "/index.html", "has": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }], "destination": "/api/newman-site?resource=home" },
+    { "source": "/favicon.ico", "has": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }], "destination": "/api/newman-site?resource=icon" },
+    { "source": "/robots.txt", "has": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }], "destination": "/api/newman-site?resource=robots" },
+    { "source": "/sitemap.xml", "has": [{ "type": "host", "value": "plan\\.newman\\.co\\.th" }], "destination": "/api/newman-site?resource=sitemap" },
+    { "source": "/", "destination": "/grantt.html" },
+    { "source": "/index.html", "destination": "/grantt.html" },
     { "source": "/mcp", "destination": "/api/bridge?granttRoute=/mcp" },
     { "source": "/api/access", "destination": "/api/bridge?granttRoute=/api/access" },
     { "source": "/api/rooms", "destination": "/api/bridge?granttRoute=/api/rooms" },
