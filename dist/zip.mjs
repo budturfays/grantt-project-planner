@@ -55,16 +55,22 @@ export class Zip {
   set(name,value) {this.changes.set(name,value);}
   async build(macroEnabled=true) {
     const locals=[],central=[];let pos=0,size=0;
-    for(const item of this.entries.values()) {
-      const changed=this.changes.get(item.name);
+    const paths=new Set([...this.entries.keys(),...this.changes.keys()]);
+    for(const path of paths) {
+      const item=this.entries.get(path)??{time:0x210000,attrs:0};
+      const changed=this.changes.get(path);
       if(changed===null) continue;
       let {bytes,length,method,crc}=item;
       if(changed!==undefined) {
-        const raw=encoder.encode(changed);
-        bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-        length=raw.length;method=8;crc=crc32(raw);
+        if(typeof changed==='string') {
+          const raw=encoder.encode(changed);
+          bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+          length=raw.length;method=8;crc=crc32(raw);
+        } else {
+          bytes=changed;length=bytes.length;method=0;crc=crc32(bytes);
+        }
       }
-      const name=encoder.encode(item.name),local=new Uint8Array(30+name.length),record=new Uint8Array(46+name.length);
+      const name=encoder.encode(path),local=new Uint8Array(30+name.length),record=new Uint8Array(46+name.length);
       const l=view(local),c=view(record);
       l.setUint32(0,0x04034b50,true);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);
       for(const [h,o] of [[l,0],[c,2]]) {

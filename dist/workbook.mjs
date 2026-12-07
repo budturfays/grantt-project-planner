@@ -1,6 +1,7 @@
 import { readRevisionMetadata, writeRevisionMetadata } from './revision-workbook.mjs';
 import { Zip } from './zip.mjs';
 import { fitScheduleColumns, paintExcelGantt } from './excel-gantt.mjs';
+import { writeWebView } from './excel-web-view.mjs';
 import { calculate, depText, outline, parseDeps, MAX_LEVEL, MAX_TASKS } from './schedule.mjs';
 
 const SS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -248,7 +249,7 @@ function operation(fn,refs) {
   return (fn==='COUNT'?'SUM':fn)+'('+partial.join(',')+')';
 }
 
-export async function exportWorkbook(book,model,{protectFormulas=false,includeLabor=false}={}) {
+export async function exportWorkbook(book,model,{protectFormulas=false,includeLabor=false,webView}={}) {
   const {zip,wb,rels,types,sheet,last,offset,rowAt}=book;
   const {rows,data,columns:c,header,doc}=sheet;
   const root=doc.documentElement,styleDoc=await parse(zip,book.styles),style=editStyles(styleDoc);
@@ -455,6 +456,7 @@ export async function exportWorkbook(book,model,{protectFormulas=false,includeLa
       zip.set('xl/_rels/workbook.xml.rels',xmlText(rels));zip.set('[Content_Types].xml',xmlText(types));
     }
   }
+  if(webView) writeWebView(book,webView);
   zip.set(sheet.path,xmlText(doc));zip.set('xl/workbook.xml',xmlText(wb));zip.set(book.styles,xmlText(styleDoc));
   return zip.build(book.macroEnabled);
 }

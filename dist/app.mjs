@@ -21,6 +21,7 @@ import { progressProfile, seriesFor, curveGraphic } from './progress.mjs';
 import { curveReport } from './curve-report.mjs';
 import { calculate, changeLevel, day, depText, iso, MAX_LEVEL, MAX_TASKS, monday, newTask, outline, parseDeps, subtreeEnd, today } from './schedule.mjs';
 import { exportWorkbook, openWorkbook } from './workbook.mjs';
+import { captureWebView } from './excel-web-view.mjs';
 import { reviewAiDraft, showDraftBanner } from './ai-draft-review.mjs';
 
 const $=selector=>document.querySelector(selector);
@@ -1283,6 +1284,10 @@ async function download(report=false,refresh=false) {
       downloadURL=URL.createObjectURL(curve);link.href=downloadURL;link.download=filename;link.hidden=false;
       $('#download-file').textContent=filename;$('#download-hint').textContent='รายงาน Excel มีกราฟ S-Curve และข้อมูลที่ใช้วาดกราฟ';return;
     }
+    const webView=await captureWebView(board,grid).catch(error=>{
+      console.warn('Excel web view capture failed',error);
+      return null;
+    });
     let bytes=archive;
     if(!bytes) {
       const response=await fetch('./schedule-template.xlsx');
@@ -1290,7 +1295,7 @@ async function download(report=false,refresh=false) {
       bytes=await response.arrayBuffer();
     }
     const original=await openWorkbook(bytes,snapshot.file||'Schedule.xlsx');
-    const result=await exportWorkbook(original,snapshot,{protectFormulas,includeLabor});
+    const result=await exportWorkbook(original,snapshot,{protectFormulas,includeLabor,webView});
     const ext=original.macroEnabled?'.xlsm':'.xlsx';
     const title=snapshot.file?snapshot.file.replace(/(?:_Updated)?\.xls[mx]$/i,'')+'_Updated':snapshot.title;
     const filename=(title.replace(/[\\/:*?"<>|]/g,'_').slice(0,160)||'Project Schedule')+ext;
@@ -1298,6 +1303,7 @@ async function download(report=false,refresh=false) {
     link.href=downloadURL;link.download=filename;link.hidden=false;
     $('#download-file').textContent=filename;
     $('#download-hint').textContent=original.macroEnabled?'ไฟล์พร้อมดาวน์โหลด พร้อม VBA และชีตจากต้นฉบับ':'ไฟล์ Excel พร้อมดาวน์โหลด เปิดได้ด้วย Microsoft Excel';
+    $('#download-hint').textContent+=webView?' · Includes a Web View sheet.':' · The current Web View could not be captured.';
   } catch(error) {$('#download-hint').textContent=error.message;}
   finally {busy=false;protection.disabled=includeLogs.disabled=false;action('export').disabled=false;}
 }
