@@ -1,0 +1,14 @@
+.revision-dialog{width:min(860px,calc(100vw - 20px))}
+.revision-dialog .dialog-body{max-height:calc(100dvh - 138px)}
+.rev-new{border-bottom:1px solid var(--line);padding-bottom:12px}
+.rev-new summary{cursor:pointer;color:#175c4b;font-weight:700}
+.rev-form,.rev-pickers{display:grid;gap:10px}
+.rev-form{margin-top:12px;grid-template-columns:1fr}
+.rev-pickers{grid-template-columns:1fr 1fr;margin:14px 0}
+.rev-form label,.rev-pickers label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:650}
+.rev-form input,.rev-form textarea,.rev-pickers select{font:inherit;width:100%;min-width:0;padding:7px 9px;border:1px solid #b8c9c1;background:white;border-radius:5px}
+.rev-form textarea{resize:vertical}.rev-form button{justify-self:start}.rev-error{color:#9e4025}.rev-error:empty{display:none}
+.rev-note{padding:8px 12px;border-left:3px solid #7695a1;margin:10px 0;background:#f1f5f6;font-size:14px}.rev-note p{white-space:pre-wrap;overflow-wrap:anywhere;color:#354d51;margin-top:5px}.rev-note time{color:#53696a;font-size:12px;margin-left:8px}
+.rev-filters{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 8px}
+.rev-filters button{display:flex;gap:5px;padding:5px 8px;align-items:center;border:1px solid #c5d1cb;background:white;font-size:13px;border-radius:5px}.rev-filters button[aria-pressed=true]{background:#193e37;color:white;border-color:#193e37}
+.rev-scroll{max-height:40vh;overflow:auto}.rev-scroll table{border-collapse:collapse;width:100%;font-size:13px}.rev-scroll th,.rev-scroll td{text-align:left;padding:7px 8px;border-bottom:1px solid #dae3dc;vertical-align:top}.rev-scroll th{background:#eef3ee;position:sticky;top:0}.rev-scroll td:first-child{min-width:130px;overflow-wrap:anywhere}.rev-scroll td small{color:#51655b}.rev-scroll ul{list-style:none;padding:0;margin:0;min-width:170px}.rev-scroll li+li{margin-top:4px}.rev-scroll li b{font-weight:600}.rev-scroll li em{font-style:normal;font-weight:650;color:#845421}.rev-kind{font-size:12px;font-weight:680}.rev-kind.changed{color:#82521c}.rev-kind.added{color:#126342}.rev-kind.removed{color:#9d3d2b}.rev-none{font-size:14px;color:#4f6358}.rev-comparison[hidden]{display:none}

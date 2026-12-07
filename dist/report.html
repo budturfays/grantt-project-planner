@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Project Schedule Report</title></head>
+<body><main id="shared-report">Loading report…</main>
+<script type="module">
+import {loadSharedReport} from './client-report.mjs';
+loadSharedReport(document.querySelector('#shared-report'),location.hash.slice(1));
+</script></body>
+</html>

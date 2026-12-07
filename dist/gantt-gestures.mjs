@@ -1,0 +1,89 @@
+const buttonFor=(el,sel)=>el instanceof Element?el.closest(sel):null;
+
+export function mountGanttGestures({grid,board,lookup,applyDates,connect,describe,notify}){
+  let gesture=null,source=null,ignoreClick=false;
+  function choose(id){
+    source=id;
+    board.classList.toggle('linking-bars',!!source);
+  }
+  function linkTo(id){
+    if(!source){notify('เลือกจุด Finish ของงานต้นทางก่อน',true);return;}
+    if(connect(source,id))choose(null);
+  }
+  function begin(event){
+    if(event.button!==0||gesture)return;
+    if(event.pointerType==='touch'&&!board.classList.contains('touch-edit'))return;
+    const hit=buttonFor(event.target,'[data-bar-control],.bar[data-id]');
+    if(!hit)return;
+    const row=lookup(hit.dataset.id);
+    if(!row||row.summary)return;
+    const chart=hit.closest('.chart-body'),bar=hit.closest('.chart-row').querySelector('.bar');
+    const kind=hit.dataset.barControl||'move';
+    if(kind==='link-start')return;
+    gesture={id:row.task.id,kind,chart,bar,row,x:event.clientX,y:event.clientY,pointer:event.pointerId,chartLeft:chart.getBoundingClientRect().left,delta:0,moved:false};
+  }
+  function preview(event){
+    const g=gesture;
+    if(!g||g.pointer!==event.pointerId||!g.chart.isConnected)return;
+    const dx=event.clientX-g.x+g.chartLeft-g.chart.getBoundingClientRect().left;
+    if(!g.moved&&Math.hypot(dx,event.clientY-g.y)<5)return;
+    g.moved=true;
+    if(!g.ghost){
+      const el=document.createElement('div');el.className='bar-gesture-preview';
+      el.setAttribute('aria-hidden','true');document.body.append(el);g.ghost=el;
+      board.classList.add('dragging-bar');
+    }
+    g.ghost.style.left=Math.min(innerWidth-15,event.clientX+12)+'px';
+    g.ghost.style.top=Math.max(5,event.clientY-38)+'px';
+    if(g.kind==='link-end'){
+      choose(g.id);g.ghost.textContent='Finish → Start';return;
+    }
+    const dayPixels=parseFloat(grid.style.getPropertyValue('--day'));
+    let delta=Math.round(dx/dayPixels);
+    if(g.kind==='resize-start')delta=Math.max((g.row.duration??1)-36500,Math.min(delta,g.row.end-g.row.start));
+    if(g.kind==='resize-end')delta=Math.min(36500-(g.row.duration??1),Math.max(delta,g.row.start-g.row.end));
+    const changed=g.delta!==delta;
+    g.delta=delta;
+    const startShift=g.kind==='resize-end'?0:delta,endShift=g.kind==='resize-start'?0:delta;
+    if(!g.original){
+      g.original={left:g.bar.style.left,width:g.bar.style.width};
+      g.bar.closest('.chart-row').classList.add('bar-under-edit');
+    }
+    g.bar.style.left=(parseFloat(g.original.left)+startShift*dayPixels)+'px';
+    g.bar.style.width=Math.max(2,parseFloat(g.original.width)+(endShift-startShift)*dayPixels)+'px';
+    if(changed||!g.ghost.textContent)g.ghost.textContent=describe(g.row.start+startShift,g.row.end+endShift,g.row,g.kind,delta);
+    if(event.cancelable)event.preventDefault();
+  }
+  function finish(event){
+    const g=gesture;
+    if(!g||event&&g.pointer!==event.pointerId)return;
+    gesture=null;board.classList.remove('dragging-bar');g.ghost?.remove();
+    if(g.original){Object.assign(g.bar.style,g.original);g.bar.closest('.chart-row')?.classList.remove('bar-under-edit');}
+    if(!event||event.type!=='pointerup'||!g.moved||!g.chart.isConnected)return;
+    ignoreClick=true;setTimeout(()=>ignoreClick=false,0);
+    if(g.kind==='link-end'){
+      const hit=document.elementFromPoint(event.clientX,event.clientY);
+      const dest=buttonFor(hit,'[data-bar-control="link-start"],.bar[data-id]');
+      if(dest)linkTo(dest.dataset.id);
+    }else if(g.delta)applyDates(g.id,g.kind,g.delta);
+  }
+  grid.addEventListener('pointerdown',begin);
+  document.addEventListener('pointermove',preview,{passive:false});
+  document.addEventListener('pointerup',finish);
+  document.addEventListener('pointercancel',finish);
+  grid.addEventListener('click',event=>{
+    if(ignoreClick){event.preventDefault();event.stopImmediatePropagation();return;}
+    const hit=buttonFor(event.target,'[data-bar-control],.bar[data-id]');
+    if(!hit)return;
+    const kind=hit.dataset.barControl;
+    if(!kind&&!source)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(kind==='link-end'){
+      const same=source===hit.dataset.id;choose(same?null:hit.dataset.id);
+      if(!same)notify('เลือกจุด Start หรือคลิกแถบของงานถัดไป');
+    }else if(kind==='link-start'||!kind)linkTo(hit.dataset.id);
+  },true);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&(source||gesture)){finish();choose(null);event.preventDefault();event.stopImmediatePropagation();}
+  },true);
+}

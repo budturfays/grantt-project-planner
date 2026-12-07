@@ -1,0 +1,8 @@
+node_modules/
+dist/schedule-shell.js
+dist/server/
+.openai/
+.env
+.env.*
+/dist/schedule-template.xlsx
+/dist/curve-report.xlsx

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="จัดการ WBS, Predecessor และ Gantt รายวันจากไฟล์ Excel .xlsm">
+<title>Project Schedule | Newman Engineering Service</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="schedule-ui.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="revisions.css"><link rel="stylesheet" href="team-room.css">
+<link rel="stylesheet" href="ant-schedule.css">
+<link rel="stylesheet" href="toolbar.css">
+<link rel="stylesheet" href="planning-studio.css">
+<script src="schedule-shell.js" type="module"></script>
+</head>
+<body>
+<header class="project-head">
+  <div class="project-head-inner">
+    <div class="project-ident">
+      <div id="project-title-display" class="project-title-row">
+        <h1 id="title">Project Schedule</h1>
+        <button type="button" class="square" id="rename-project" title="แก้ชื่อแผนงาน" aria-label="Edit project name" disabled><i data-icon="edit"></i></button>
+      </div>
+      <form id="rename-project-form" class="project-title-row" hidden>
+        <input id="project-name-input" aria-label="Project name" maxlength="180" required>
+        <button class="button primary" type="submit">Save</button><button class="button" id="cancel-rename" type="button">Cancel</button>
+      </form>
+      <div class="project-meta">
+        <p class="context"><i data-icon="folder"></i><span id="context">โครงการตัวอย่าง</span></p>
+        <span id="project-dates"></span>
+      </div>
+    </div>
+    <div class="project-summary" role="group" aria-label="Project progress">
+      <div class="summary-numbers">
+        <div><small>Actual</small><strong id="actual-badge">—</strong></div>
+        <div><small>Planned</small><strong id="planned-badge">—</strong></div>
+        <button type="button" class="variance-trigger" data-act="variance" aria-haspopup="dialog" title="ดูงานที่ความคืบหน้าต่ำกว่าแผน"><small>Variance</small><strong id="variance-badge">—</strong></button>
+      </div>
+      <button type="button" class="analysis-link" data-act="analysis" aria-label="Open S-Curve"><i data-icon="progress"></i>S-Curve</button>
+    </div>
+    <div class="top-actions">
+      <input type="file" id="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
+    </div>
+  </div>
+</header>
+<aside id="sample-banner" aria-label="โหมดตัวอย่าง" hidden>
+  <span>ตัวอย่างเดือนปัจจุบัน · การแก้ไขมีผลเฉพาะแท็บนี้</span>
+  <a href="./">กลับไปที่แผนงาน</a>
+</aside>
+<main>
+  <nav id="overview" class="phase-navigator" aria-label="Project phases"></nav>
+  <section class="workspace" aria-label="แผนงาน">
+    <div class="commandbar" aria-label="Schedule controls">
+      <div class="views" aria-label="มุมมองแผนงาน">
+        <button class="view active" data-act="view" data-value="gantt" aria-pressed="true"><i data-icon="gantt"></i>Split</button>
+        <button class="view" data-act="view" data-value="list" aria-pressed="false"><i data-icon="list"></i>Grid</button><button class="view" data-act="view" data-value="timeline" aria-pressed="false">Timeline</button>
+      </div>
+      <div class="editing">
+        <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="ค้นหา Task หรือ WBS" aria-label="ค้นหา Task หรือ WBS"></label>
+        <div id="edit-tools">
+        <div class="pair" aria-label="เปลี่ยน Level">
+          <button class="square" data-act="outdent" aria-label="Outdent" title="Outdent (Shift + Tab)"><i data-icon="outdent"></i></button>
+          <button class="square" data-act="indent" aria-label="Indent" title="Indent (Tab)"><i data-icon="indent"></i></button>
+        </div>
+        <div class="pair outline-commands" role="group" aria-label="Task outline">
+          <button class="button" type="button" data-act="expand-all" aria-label="Expand all" aria-controls="grid" title="ขยายงานย่อยทุกระดับ"><i data-icon="expand-all"></i></button>
+          <button class="button" type="button" data-act="collapse-all" aria-label="Collapse all" aria-controls="grid" title="ย่อทุกระดับให้เหลือเฉพาะงานระดับบนสุด"><i data-icon="collapse-all"></i></button>
+        </div>
+        <div class="pair history-commands" aria-label="Edit history">
+          <button class="square" data-act="undo" title="Undo (Ctrl + Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+          <button class="square" data-act="redo" title="Redo (Ctrl + Y)" aria-label="Redo"><i data-icon="redo"></i></button>
+        </div>
+        </div>
+        <button class="button primary" data-act="phase"><i data-icon="plus"></i>Add Phase</button>
+      </div>
+      <div class="time-tools">
+        <div id="toolbar-navigation">
+        <div class="week-nav">
+          <button class="square" data-act="prev" aria-label="สัปดาห์ก่อนหน้า"><i data-icon="left"></i></button>
+          <strong id="range"></strong>
+          <button class="square" data-act="next" aria-label="สัปดาห์ถัดไป"><i data-icon="right"></i></button>
+        </div>
+        <button class="button small" data-act="today">Today</button>
+        </div>
+      </div>
+      <div id="toolbar-display-slot">
+      <div id="toolbar-display">
+        <select id="span" aria-label="ช่วงวันที่"><option value="14">14 days</option><option value="21" selected>21 days</option><option value="35">35 days</option><option value="56">56 days</option></select>
+        <button class="square focus-toggle" data-act="focus" aria-label="ขยายแผนงาน" title="ขยายแผนงาน (Esc เพื่อกลับ)" aria-pressed="false">⛶</button>
+        <div class="time-settings"><label><span class="scale-label">Time scale</span><select id="time-scale"><option>Hours</option><option selected>Days</option><option>Weeks</option><option>Months</option><option>Quarters</option><option>Years</option></select></label></div>
+      </div>
+      </div>
+      <div id="toolbar-critical-slot"><button class="layer-control" data-act="critical" aria-pressed="false" title="ไฮไลต์งานที่กำหนดวันจบโครงการตามแผนปัจจุบัน"><span class="critical-symbol"></span>Critical Path</button></div>
+      <button type="button" class="button options-trigger" id="schedule-options" aria-label="Tools" popovertarget="schedule-menu" aria-expanded="false" title="แสดงเครื่องมือและตั้งค่าแผน"><i data-icon="settings"></i></button>
+    </div>
+    <div id="schedule-menu" popover="auto" aria-label="Schedule tools">
+      <div id="compact-edit-tools"></div>
+      <div id="compact-time-tools"></div>
+      <div class="layer-controls">
+        <button type="button" class="layer-control" data-act="publish-report" aria-haspopup="dialog">Share report</button>
+        <button type="button" class="layer-control" data-act="labor" aria-haspopup="dialog">Time &amp; Cost</button>
+        <button class="layer-control touch-edit-toggle" type="button" data-act="touch-edit" aria-pressed="false" title="เปิดเพื่อใช้การลากแท่งงานบนจอสัมผัส">Touch edit</button>
+        <button class="layer-control arrows" data-act="arrows" aria-label="แสดง Dependency Arrows" title="Dependency Arrows" aria-pressed="true"><i data-icon="dependency"></i>Dependencies</button>
+        <button class="layer-control" data-act="bar-labels" aria-pressed="true">Bar labels</button>
+        <button class="layer-control" data-act="overlay" aria-pressed="true"><span class="line-symbol"></span>S-Curve overlay</button>
+        <button class="layer-control" data-act="date-sort" aria-pressed="false" title="เรียงงานภายใน Phase ตามวันเริ่ม">Sort by date</button><button class="layer-control" data-act="activity">History</button><button class="layer-control" id="columns-open"><i data-icon="columns"></i>Columns</button>
+        <button class="layer-control" data-act="revisions"><i data-icon="revision"></i>Revisions <span id="rev-count"></span></button>
+      </div>
+      <button class="button project-calendar" data-act="calendar"><i data-icon="calendar"></i>Work Calendar</button>
+      <a class="button sample-link" href="?sample=1" target="_blank" rel="noopener">เปิดตัวอย่างเดือนปัจจุบัน</a>
+      <div class="tool-zoom"><label>Zoom <input type="range" id="chart-zoom" min="40" max="400" step="10" value="100"><output id="zoom-value">100%</output></label></div>
+    </div>
+    <div class="workspace-subbar">
+      <div class="board-filters" role="group" aria-label="กรองแถวในแผน">
+        <button type="button" data-act="board-filter" data-value="all" aria-pressed="true">All tasks</button>
+        <button type="button" data-act="board-filter" data-value="14" aria-pressed="false">Next 14 days <small></small></button>
+        <button type="button" data-act="board-filter" data-value="overdue" aria-pressed="false">Overdue <small></small></button>
+        <button type="button" data-act="board-filter" data-value="critical" aria-pressed="false">Critical <small></small></button>
+        <button type="button" data-act="board-filter" data-value="milestones" aria-pressed="false">Milestones <small></small></button>
+      </div>
+      <div id="planning-strip">
+        <div class="planning-buttons">
+          <button class="button" type="button" data-act="saved-views">Views</button>
+          <button class="button" type="button" data-act="trace" aria-pressed="false">Trace</button>
+          <button class="button" type="button" data-act="what-if">What-if</button>
+        </div>
+        <button type="button" class="button" data-act="trace-details" hidden>Related tasks</button>
+        <div id="scenario-actions" class="sim-controls" hidden>
+          <button class="button" type="button" data-act="scenario-review">Review</button>
+          <button class="button primary" type="button" data-act="scenario-apply">Apply</button>
+          <button class="button" type="button" data-act="scenario-discard">Discard</button>
+        </div>
+      </div>
+    </div>
+    <div class="board-frame"><div id="split-handle" role="separator" tabindex="0" aria-label="Resize task columns" aria-orientation="vertical" title="ลากเพื่อปรับความกว้าง หรือดับเบิลคลิกเพื่อปรับพอดี"></div><div class="board" id="board" data-view="gantt">
+      <div id="grid" class="grid"></div>
+    </div>
+      <div id="floating-zoom" role="group" aria-label="Gantt zoom">
+        <button type="button" class="fit-chart" data-act="fit-project" title="ย่อให้เห็นทั้งโครงการ">Fit Project</button>
+        <button type="button" class="fit-chart" data-act="fit-phase" title="ย่อให้เห็น Phase ของงานที่เลือก">Fit Phase</button>
+        <button type="button" data-act="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" data-act="zoom-reset" aria-label="Reset zoom to 100%" title="Reset zoom to 100%">100%</button>
+        <button type="button" data-act="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+      </div>
+    </div>
+    <output id="planning-status" aria-live="polite" hidden></output>
+    <div class="board-footer">
+      <div class="legend" aria-label="คำอธิบายสัญลักษณ์">
+        <span class="curve-key"><b class="curve-line-key"></b>Planned</span><span class="curve-key"><b class="curve-point-key"></b>Actual</span><span id="base-key" hidden><b class="base-key"></b><em></em></span><span><b class="swatch phase-key"></b>Phase</span>
+        <span><b class="swatch task-key"></b>Task</span>
+        <span id="critical-key" hidden><b class="critical-symbol"></b>Critical path</span>
+        <span><b class="swatch mile-key"></b>Milestone</span>
+        <span><b class="swatch off-key"></b>วันไม่ทำงาน</span>
+        <span><i data-icon="dependency"></i>Dependency</span>
+      </div>
+      <div class="footer-inspector">      <input id="overlay-date" type="date" aria-label="Inspect overlay date" title="เลือกวันที่เพื่ออ่านค่าบน Gantt"><output id="overlay-inspect" aria-label="ค่าความคืบหน้าบนกราฟ"></output>
+</div>
+      <div class="sheet-caption"><strong>Schedule</strong><span id="count"></span></div>
+      <div class="shortcuts"><kbd>Tab</kbd> เยื้องขวา <kbd>Shift</kbd> + <kbd>Tab</kbd> เยื้องซ้าย</div>
+    </div>
+  </section>
+  <section class="review-strip" aria-label="ติดตามงาน">
+
+    <div class="lookahead"><div class="review-title"><h2>Lookahead</h2><select id="look-filter" aria-label="ช่วงเวลาติดตามงาน"><option value="14">Next 14 days</option><option value="30">Next 30 days</option><option value="overdue">Overdue</option><option value="milestones">Milestones</option></select></div><div id="lookahead"></div></div>
+  </section>
+</main>
+<dialog class="drawer activity-drawer" id="activity-dialog"><form method="dialog"><header class="dialog-head"><h2>History</h2><button class="square" aria-label="Close">×</button></header><div class="dialog-body"><label class="field">Editor name<input id="editor-name" maxlength="60" title="ชื่อที่ใช้บันทึกการแก้ไขบนเบราว์เซอร์นี้"></label><div class="twocol"><label class="field">Task<select id="activity-task"></select></label><label class="field">Editor<select id="activity-actor"></select></label></div><div id="activity-items"></div></div></form></dialog>
+<dialog id="quick-progress" aria-labelledby="quick-title">
+  <form method="dialog" id="quick-form">
+    <header class="dialog-head"><div><h2 id="quick-title">Update progress</h2><p id="quick-task"></p></div>
+      <button class="square" value="cancel" formnovalidate aria-label="ปิด"><i data-icon="close"></i></button></header>
+    <div class="dialog-body"><label class="quick-value">% Done <input id="quick-value" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+      <input id="quick-slider" type="range" min="0" max="100" step="1" aria-label="Adjust progress">
+      <p class="analysis-note">เลื่อนหรือกรอกความคืบหน้าของงาน เว้นว่างได้หากยังไม่มีรายงาน</p></div>
+    <footer class="dialog-footer end"><button class="button" value="cancel" formnovalidate>Cancel</button><button class="button primary" value="save">Save progress</button></footer>
+  </form></dialog>
+<dialog id="columns-dialog" aria-labelledby="columns-title"><form method="dialog">
+  <header class="dialog-head"><div><h2 id="columns-title">Visible columns</h2><p></p></div><button class="square" aria-label="ปิด"><i data-icon="close"></i></button></header>
+  <label class="field column-preset">Preset <select data-presets><option value="">Custom</option><option>Planning</option><option>Progress</option><option>Compare</option></select></label><div class="dialog-body field-options"></div><footer class="dialog-footer"><button type="button" class="button" data-reset>Reset to default</button><button class="button primary">Done</button></footer></form></dialog>
+<dialog id="analysis-dialog" aria-labelledby="analysis-title">
+    <header class="dialog-head"><div><h2 id="analysis-title">S-Curve</h2><p id="analysis-project"></p></div><button class="square" data-act="analysis-close" aria-label="ปิด"><i data-icon="close"></i></button></header>
+    <div class="dialog-body"><div class="analysis-controls"><label>Scope <select id="curve-scope" aria-label="S-Curve scope"></select></label><label>Status Date <input type="date" id="status-date"></label><button class="button" data-act="record">Record Progress</button><button class="button" data-act="curve-export"><i data-icon="download"></i>Export S-Curve</button></div>
+      <div id="curve-details"></div>
+      <section id="curve-inspector" hidden>
+        <div class="inspect-bar"><label for="inspect-date">Inspect Date</label><output id="inspect-label" for="inspect-date"></output><button type="button" class="button small" id="apply-inspect">Use as Status Date</button></div>
+        <input type="range" step="1" id="inspect-date" aria-label="เลื่อนดูความคืบหน้ารายวัน">
+        <div id="inspect-values" aria-live="polite"></div>
+      </section>
+      <details id="detail-weights" class="history" open><summary>Task breakdown</summary><p class="analysis-note">Weight คิดจาก Cal. Days ภายใน Scope นี้ ส่วน Current % Done แสดงค่าที่กรอกล่าสุด</p><div id="weight-table"></div></details>
+      <p class="analysis-note">Planned คิดจาก Cal. Days ของงานย่อยที่มี Start และ End กระจายน้ำหนักเท่ากันในแต่ละวัน งานที่ยังไม่กรอก % Done นับเป็นศูนย์เมื่อมีงานอื่นรายงานแล้ว</p>
+      <p class="analysis-note">ชี้หรือแตะกราฟเพื่อดูตัวเลขรายวัน กด Record Progress เพื่อบันทึกผลทั้งโครงการและแต่ละ Phase ณ Status Date จุดย้อนหลังมาจากวันที่บันทึกจริง ประวัติจะติดไปกับไฟล์แผนเมื่อกด Export Excel หรือดาวน์โหลดรายงานกราฟแยกด้วย Export S-Curve</p>
+      <details class="history"><summary id="history-title">Progress records</summary><div id="history-list"></div></details>
+    </div>
+  </dialog>
+<button class="button primary" id="resume-task" type="button" data-act="task-resume" aria-controls="task-dialog" hidden><i data-icon="edit"></i><span>Task Details</span></button>
+<dialog class="drawer" id="task-dialog" aria-labelledby="detail-title">
+  <form id="task-form" method="dialog">
+    <header class="dialog-head">
+      <div class="inspector-context"><p id="detail-project"></p><h2 id="detail-title" tabindex="-1">Task Details</h2></div>
+      <div class="task-panel-actions">
+        <button class="square" type="button" data-act="task-minimize" aria-label="Minimize task details" title="ย่อ Task Details"><i data-icon="minimize"></i></button>
+      <button class="square" value="cancel" formnovalidate aria-label="ปิด"><i data-icon="close"></i></button>
+      </div>
+    </header>
+    <div class="dialog-body" id="task-fields"></div>
+    <footer class="dialog-footer"><button type="button" class="button danger" data-act="delete"><i data-icon="delete"></i>Delete</button><button class="button primary" value="save">Save Task</button></footer>
+  </form>
+</dialog>
+<dialog id="calendar-dialog" aria-labelledby="calendar-title">
+  <form id="calendar-form" method="dialog">
+    <header class="dialog-head"><div><h2 id="calendar-title">Work Calendar</h2><p>กำหนดวันเริ่มโครงการและวันไม่ทำงาน</p></div><button class="square" value="cancel" formnovalidate aria-label="ปิด"><i data-icon="close"></i></button></header>
+    <div class="dialog-body" id="calendar-fields"></div>
+    <footer class="dialog-footer end"><button class="button" value="cancel" formnovalidate>ยกเลิก</button><button class="button primary" value="save">Save Calendar</button></footer>
+  </form>
+</dialog>
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <form method="dialog">
+    <header class="dialog-head"><h2 id="help-title">คู่มือการใช้งาน</h2><button class="square" aria-label="ปิด"><i data-icon="close"></i></button></header>
+    <div class="dialog-body help-text">
+      <h3>การบันทึกและเปิดแผนงาน</h3>
+      <ul>
+        <li><strong>บันทึกอัตโนมัติ</strong> ในหน้าแผนหลัก กด <kbd>Enter</kbd> หลังแก้เซลล์ หรือกด <strong>Save Task</strong> ในหน้ารายละเอียด เว็บจะเปิดแผนล่าสุดเมื่อกลับมาที่เบราว์เซอร์และโปรไฟล์เดิม</li>
+        <li><strong>เก็บหลายโครงการหรือย้ายเครื่อง</strong> เลือก <strong>Export → Excel → Download Excel</strong> เพื่อเก็บเป็นไฟล์แยก แล้วใช้ <strong>Import Excel</strong> เปิดกลับ แผนที่สร้างในเว็บส่งออกเป็น .xlsx ไฟล์ .xlsm ที่นำเข้าจะส่งออกพร้อม VBA จากต้นฉบับ เลือก <strong>Protect Formulas</strong> ได้หากต้องการล็อกช่องสูตร</li>
+        <li><strong>ทำงานร่วมกัน</strong> ใช้ <strong>Team Sync</strong> เพื่อสร้างหรือเข้าห้องที่แชร์ การแก้ไขในห้องจะบันทึกในแผนของห้องนั้น</li>
+        <li><strong>ทดลองกับโครงการตัวอย่าง</strong> เปิดตัวอย่างเดือนปัจจุบันจากเมนู Settings การแก้ไขในแท็บตัวอย่างเป็นข้อมูลชั่วคราว หากต้องการเก็บให้ Export Excel ก่อนปิด แล้ว Import ที่หน้าแผนหลัก</li>
+      </ul>
+      <h3>เตรียมแผนสำหรับประชุมหน้างาน</h3>
+      <ul>
+        <li><strong>What-if</strong> เปิดโหมดทดลองใน Gantt แล้วลากหรือยืดแถบงาน เปรียบเทียบตำแหน่งเดิม วันจบโครงการ และ Milestone ที่เปลี่ยน จากนั้นเลือก <strong>Review</strong>, <strong>Apply</strong> หรือ <strong>Discard</strong></li>
+        <li><strong>Trace</strong> เลือกงานแล้วเปิดสายงานก่อนหน้าและถัดไป ดูประเภทความสัมพันธ์และ Lag บนกราฟ หรือเปิด <strong>Related tasks</strong> เพื่อดูผู้รับผิดชอบ</li>
+        <li><strong>Views</strong> เลือก Planning, Site meeting หรือ Client review ปรับความสูงแถวและบันทึกมุมมองที่ใช้ซ้ำ</li>
+        <li><strong>Weekly workload</strong> อยู่ใน Tools → Time &amp; Cost กดช่องของแต่ละสัปดาห์เพื่อดูงานและชั่วโมงของผู้รับผิดชอบ</li>
+        <li><strong>More → New from template</strong> สร้างแผนจากแม่แบบงานดักท์ งานท่อ หรือ Testing &amp; Commissioning</li>
+        <li><strong>More → Share report</strong> เลือกแผนปัจจุบันหรือ Revision แล้วสร้างลิงก์อ่านอย่างเดียวสำหรับผู้มีสิทธิ์เข้าเว็บไซต์ หรือดาวน์โหลด HTML เพื่อส่งให้ผู้รับเปิดจากเครื่อง</li>
+      </ul>
+      <h3>ติดตามความคืบหน้าด้วย S-Curve</h3>
+      <ul>
+        <li>อัปเดต <strong>% Done</strong> ของงาน แล้วเลือก <strong>Open S-Curve → Status Date → Record Progress</strong> เพื่อเก็บ Actual ของงวดนั้น เลือก <strong>Scope</strong> เพื่อดูทั้งโครงการหรือเฉพาะ Phase</li>
+        <li>ตัวอย่างเดือนปัจจุบันมีประวัติ Actual ให้ดูทันที ลองเลือกวันที่ใน <strong>Progress records</strong> หรือคลิก <strong>Variance</strong> ด้านบนเพื่อดูงานที่ยังตามแผนไม่ทัน</li>
+      </ul>
+      <h3>แก้ไขแผนและใช้งาน Gantt</h3>
+      <ul>
+        <li>คลิกช่อง Start หรือ End เพื่อเลือกวันที่ ช่องอื่นเลือกแล้วพิมพ์หรือกด F2 เพื่อแก้ไข กด Enter เพื่อบันทึก หรือ Esc เพื่อยกเลิก เมื่อแก้ Start โดยตรง งานจะใช้ Manual Start ส่วน End ใช้ปรับจำนวนวัน ลากเส้นแบ่งใน Split หรือใช้ปุ่มลูกศรเมื่อเลือกเส้นแบ่ง ดับเบิลคลิกเพื่อคืนความกว้างอัตโนมัติ</li>
+        <li>เลือกแถวงานแล้วกด <strong>+ Task</strong> เพื่อเพิ่มงานระดับเดียวกันด้านล่าง (Ctrl + Enter) หรือด้านบน (Shift + Enter) ใช้ <strong>+ Subtask</strong> (Ctrl + Shift + Enter) เพื่อเพิ่มงานย่อยใต้แถวที่เลือก</li>
+        <li><strong>Critical Path</strong> ไฮไลต์งานที่กำหนดวันจบโครงการ เปิดคอลัมน์ <strong>Total Float</strong> เพื่อดูว่างานเลื่อนได้กี่วันทำงาน เปิดหรือซ่อนชื่องานบนกราฟที่ Tools → Bar labels</li>
+        <li>บนมือถือใช้ Timeline เพื่อดูกราฟเต็มความกว้าง หรือเลือก Grid เพื่อดูตาราง ปัดเพื่อเลื่อนกราฟ หากต้องการลากแก้งาน ให้เปิด Tools → Touch edit</li>
+        <li>คลิกแถบเพื่อเปิด Task Details แล้วทำงานบน Gantt ต่อได้ ลากแถบเพื่อเลื่อนวัน ลากขอบเพื่อปรับช่วงวัน หรือเลือกจุด Finish แล้วเลือกจุด Start เพื่อเชื่อม Predecessor แบบ Finish to Start (+1 วันปฏิทิน) การย้าย Start จะเปลี่ยนเป็น Manual Start</li>
+        <li>ลากโน้ตเพื่อย้ายตำแหน่ง หรือใช้ Alt + ปุ่มลูกศรเมื่อโฟกัสที่โน้ต Alt + Home คืนตำแหน่งเดิม</li>
+        <li><strong>Import Excel</strong> เปิดไฟล์ .xlsx หรือ .xlsm และคอลัมน์ WBS, Task, Predecessor, Start, End และ Cal. Days</li>
+        <li><strong>Add Phase / Add Task</strong> เพิ่ม Phase ที่ Level 1 หรือเพิ่ม Task ถัดจากแถวที่เลือก ใช้ <kbd>Tab</kbd> หรือปุ่ม <strong>Indent</strong> เพื่อเป็นงานย่อยของงานก่อนหน้า ใช้ <kbd>Shift</kbd> + <kbd>Tab</kbd> หรือ <strong>Outdent</strong> เพื่อเลื่อนขึ้นหนึ่งระดับ</li>
+        <li><strong>Auto Start</strong> คำนวณจาก Predecessor ทุกตัว เช่น <code>1.2SS+2</code> คือเริ่มช้ากว่างาน 1.2 สองวันทำงาน ส่วนรูปแบบเดิม <code>1.2+3</code> คือวันจบงาน 1.2 บวกสามวันปฏิทิน งาน Auto ที่ไม่มี Predecessor ใช้ Project Start</li>
+        <li><strong>Manual Start</strong> กรอก Start เอง End ใช้จำนวนวันปฏิทินรวมวันเริ่ม กรอก Cal. Days = 0 สำหรับ Milestone</li>
+        <li><strong>Work Calendar</strong> ตั้งวันหยุดประจำสัปดาห์และวันหยุดพิเศษ มีผลกับ Work Days, lag แบบวันทำงาน และพื้นหลัง Gantt</li>
+        <li><strong>S-Curve overlay</strong> วางเส้น Planned และจุด Actual บนแกนวันที่เดียวกับ Gantt ชี้วันที่เพื่ออ่านค่า ใช้ Columns เพื่อเลือกข้อมูลตารางซ้าย</li>
+        <li><strong>Revisions</strong> บันทึกแผนพร้อมเหตุผลที่ปรับ แล้วเลือก Revision เพื่อเทียบวันและความคืบหน้ากับแผนปัจจุบัน</li>
+      </ul>
+    </div>
+  </form>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <header class="dialog-head"><h2 id="confirm-title"></h2></header>
+    <div class="dialog-body" id="confirm-message"></div>
+    <footer class="dialog-footer end"><button class="button" value="cancel" autofocus>ยกเลิก</button><button class="button primary" value="ok" id="confirm-ok"></button></footer>
+  </form>
+</dialog>
+<dialog id="download-dialog" aria-labelledby="download-title"><form method="dialog"><header class="dialog-head"><div><h2 id="download-title">Export Excel</h2><p id="download-file"></p></div><button class="square" aria-label="ปิด"><i data-icon="close"></i></button></header><div class="dialog-body"><label id="protect-option" class="protect-option"><input type="checkbox" id="protect-formulas"> Protect Formulas</label><p id="protect-help">เปิดตัวเลือกนี้เมื่อต้องการล็อกช่องสูตรในชีตแผนงาน</p><p id="download-hint">กำลังสร้างไฟล์ Excel…</p></div><footer class="dialog-footer end"><a class="button primary" id="download-link" hidden><i data-icon="download"></i>Download Excel</a></footer></form></dialog>
+<div role="status" aria-live="polite" id="toast"></div>
+</body>
+</html>

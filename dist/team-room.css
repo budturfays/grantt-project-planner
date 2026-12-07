@@ -1,0 +1,13 @@
+#team-dialog{width:min(495px,calc(100vw - 20px))}
+#team-dialog .dialog-body{display:grid;gap:15px;max-height:calc(100dvh - 140px);overflow:auto}
+#team-dialog .team-intro{display:grid;justify-items:start;gap:12px}
+#team-dialog .team-intro p,#team-dialog .team-conflict p{font-size:14px;line-height:1.6;margin:0}
+#team-dialog .team-field{display:grid;gap:5px;width:100%;font-size:13px;font-weight:650}
+#team-dialog .team-field input{min-width:0;width:100%;min-height:38px;padding:7px 9px;color:#19382f;border:1px solid #b9cabe;background:white;border-radius:6px;font-size:14px}
+#team-dialog .team-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+#team-dialog .team-status{font-size:14px;color:#245647;overflow-wrap:anywhere}
+#team-dialog .team-status:empty{display:none}
+#team-dialog .team-conflict{display:grid;gap:6px;padding:11px;background:#fff4e4;border:1px solid #e6cda9;border-radius:7px;color:#734423}
+#team-dialog .team-hint{font-size:13px;line-height:1.55;color:#52665b;padding-top:10px;border-top:1px solid #d6e0d8}
+#team-button[data-sync="Team live"]{color:#17715a}
+#team-button[data-sync="Review edits"],#team-button[data-sync="Reconnect"]{color:#934018}
