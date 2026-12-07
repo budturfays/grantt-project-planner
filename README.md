@@ -41,10 +41,11 @@ Grantt คือเว็บแอปวางแผนและติดตา�
 ### Save, share and export
 
 - **Browser autosave** · เก็บแผนงานในเบราว์เซอร์บนเครื่องที่ใช้งาน เพื่อกลับมาแก้แผนเดิมได้
-- **Team Sync** · สร้างหรือเข้าห้องแชร์ผ่านลิงก์เพื่อซิงก์งาน ความคืบหน้า และ Revision เมื่อระบบมี Worker backend หากแก้ข้อมูลเดียวกันพร้อมกันสามารถเก็บฉบับของตัวเองเป็นห้องแยกได้
+- **Team Sync** · สร้างหรือเข้าห้องแชร์ผ่านลิงก์เพื่อซิงก์งาน ความคืบหน้า และ Revision เมื่อเชื่อม backend ของ Grantt หากแก้ข้อมูลเดียวกันพร้อมกันสามารถเก็บฉบับของตัวเองเป็นห้องแยกได้
 - **Excel import and export** · นำเข้า `.xlsx` หรือ `.xlsm` และส่งออกสมุดงานที่อัปเดตโดยเก็บ VBA ของไฟล์ `.xlsm` ที่รองรับ การส่งออกแผนที่สร้างใหม่และรายงาน S-Curve ต้องใช้ไฟล์แม่แบบตามหัวข้อ Excel export ด้านล่าง
 - **PDF and PNG** · ส่งออกภาพ Gantt หรือเปิด PDF Preview เพื่อเลือกขนาดกระดาษ A3/A4 ช่วงวันที่ เฟส ตัวกรอง และคอลัมน์ก่อนดาวน์โหลด
-- **Read-only reports** · ดาวน์โหลดรายงาน HTML ของแผนปัจจุบันหรือ Revision ที่เลือก หรือสร้างลิงก์อ่านอย่างเดียวเมื่อระบบมี Worker backend
+- **Read-only reports** · ดาวน์โหลดรายงาน HTML ของแผนปัจจุบันหรือ Revision ที่เลือก หรือสร้างลิงก์อ่านอย่างเดียวเมื่อเชื่อม backend ของ Grantt
+- **AI drafts via MCP** · ให้ AI ส่งร่าง WBS, ระยะเวลา และ Predecessor เข้า Grantt เปิดตรวจวันที่และสมมติฐานก่อนกด **Apply to Grantt** ร่างจะเปิดเป็นแผนแยกจากแผนหลัก
 
 ## Run locally / เปิดในเครื่อง
 
@@ -53,18 +54,25 @@ Install Node.js with npm and Python 3. จากนั้นรันคำส�
 ```sh
 npm ci
 npm run build
-python -m http.server 8080 --directory dist
+python -m http.server 8080 --directory public
 ```
 
 Open [http://localhost:8080](http://localhost:8080). The app opens with an example schedule. Use **More → New from template** to start from a built-in schedule template.
 
 การแก้แผนจะบันทึกในเบราว์เซอร์บนเครื่องที่ใช้งาน หากต้องการแก้แผนต่อจากไฟล์ Excel ที่นำเข้า ให้ส่งออกสมุดงานอัปเดตเก็บไว้
 
-Team Sync and hosted report links require the Worker backend, host request authentication, and a storage binding named `BUCKET`. โหมดรันบนเครื่องใช้จัดแผนและดาวน์โหลดรายงาน HTML ได้
+โหมด static ใช้จัดแผน ส่งออกไฟล์ และดาวน์โหลดรายงาน HTML ได้ ส่วน Team Sync, ลิงก์รายงาน และ MCP ใช้ Vercel Functions และ Private Blob
+
+## Vercel deployment
+
+Import this GitHub repository into Vercel with `main` as the production branch. Vercel uses `vercel.json` to run the build and deploy automatically after pushes. Connect a **private** Vercel Blob store, then configure `GRANTT_ACCESS_KEY` for the shared workspace and a separate `GRANTT_MCP_TOKEN` for AI clients.
+
+- For Team Sync, hosted reports and AI draft review, use **Grantt Access** with username `grantt` and the workspace access key.
+- MCP clients that support an authorization header can use the deployed `/mcp` endpoint with `Authorization: Bearer <token>`. Call `grantt_planning_rules` and then `grantt_create_draft`, and share the returned review link.
 
 ### Excel export / ส่งออก Excel
 
-You can import an existing workbook and export the updated workbook. A schedule started in the app uses a separate `dist/schedule-template.xlsx` asset for Excel export, and the S-Curve Excel report uses `dist/curve-report.xlsx`. The public repository omits these two workbook assets.
+You can import an existing workbook and export the updated workbook. New schedules and S-Curve Excel reports use the included blank template assets in `dist/`.
 
 แผนที่เริ่มในแอปต้องมีไฟล์แม่แบบ Excel และรายงาน S-Curve แบบ Excel ต้องมีไฟล์แม่แบบรายงานตามตำแหน่งด้านบน ส่วนการส่งออก PDF และ PNG ใช้จากหน้าแอปได้
 
@@ -74,5 +82,5 @@ You can import an existing workbook and export the updated workbook. A schedule 
 | --- | --- |
 | `dist/` | App entry point, styles, and scheduling modules |
 | `src/` | React controls and chart export |
-| `worker/` | Worker entry point for asset delivery, Team Sync, and report links |
-| `scripts/` | Build the UI bundle and worker |
+| `api/`, `server/`, `worker/` | Vercel API entry point, storage and access, and the Team Sync, reports, and MCP handlers |
+| `scripts/` | Build the UI bundle and Vercel output |

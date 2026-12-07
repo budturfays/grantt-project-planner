@@ -58,8 +58,10 @@ function keyFrom(text){
     return url.origin===location.origin&&roomKey.test(id)?id:'';
   }catch{return '';}
 }
-function invite(id){
-  const url=new URL(location.href);url.hash=new URLSearchParams({team:id});return url.href;
+function invite(id,keepDraft=false){
+  const url=new URL(location.href);
+  if(!keepDraft)url.searchParams.delete('aiDraft');
+  url.hash=new URLSearchParams({team:id});return url.href;
 }
 const issue=(status)=>{
   switch(status){
@@ -198,7 +200,7 @@ export function mountTeam({button,readModel,applyModel,restoreLocal,backupLocal,
     if(!room)backupLocal?.();
     room=data.room;version=data.version;base=copy(model);conflict=null;deferred=null;errors=0;
     applyModel(copy(model),{created,room});
-    history.replaceState(history.state,'',invite(room));info(data);
+    history.replaceState(history.state,'',invite(room,true));info(data);
     const draft=loadDraft(room);
     if(draft?.model&&draft?.base){
       applyModel(draft.model);base=draft.base;version=draft.version;

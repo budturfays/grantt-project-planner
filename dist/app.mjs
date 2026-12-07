@@ -21,6 +21,7 @@ import { progressProfile, seriesFor, curveGraphic } from './progress.mjs';
 import { curveReport } from './curve-report.mjs';
 import { calculate, changeLevel, day, depText, iso, MAX_LEVEL, MAX_TASKS, monday, newTask, outline, parseDeps, subtreeEnd, today } from './schedule.mjs';
 import { exportWorkbook, openWorkbook } from './workbook.mjs';
+import { reviewAiDraft, showDraftBanner } from './ai-draft-review.mjs';
 
 const $=selector=>document.querySelector(selector);
 const optionsMenu=$('#schedule-menu'), optionsButton=$('#schedule-options');
@@ -117,7 +118,10 @@ function fmt(n,style='short') {
 const percent=n=>n==null?'—':Math.round(n*100)+'%';
 const numeric=value=>value==null||value===''?null:Number(value);
 const NOW=today();
-const samplePreview=new URLSearchParams(location.search).get('sample')==='1';
+const pageParams=new URLSearchParams(location.search);
+const draftId=pageParams.get('aiDraft');
+const samplePreview=!draftId&&pageParams.get('sample')==='1';
+const documentKey=draftId?'ai-draft:'+draftId:'active';
 $('#sample-banner').hidden=!samplePreview;
 const paths={
   settings:'<path d="M10 2h4l1 3 2 1 3-1 2 3-2 2v4l2 2-2 3-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-3 2-2v-4L2 8l2-3 3 1 2-1z"/><circle cx="12" cy="12" r="3"/>',
@@ -432,7 +436,7 @@ async function persist() {
   if(team?.active()){team.changed();return;}
   if(!db){toast('บันทึกในเบราว์เซอร์ไม่ได้ กรุณา Export ก่อนปิดหน้า',true);return;}
   try {
-    await dbRun('readwrite',store=>store.put({model,archive},'active'));
+    await dbRun('readwrite',store=>store.put({model,archive},documentKey));
 
   } catch {
     toast('เบราว์เซอร์บันทึกข้อมูลไม่ได้ กรุณา Export ก่อนปิดหน้า',true);
@@ -1539,12 +1543,14 @@ const observer=new ResizeObserver(()=>{
   if(lastWidth!==width) {lastWidth=width;render();}
 });
 render();observer.observe(board);
+let savedDraft=false;
 try {
   if(!samplePreview){
     db=await dbOpen();
-    const saved=await dbRun('readonly',store=>store.get('active'));
+    const saved=await dbRun('readonly',store=>store.get(documentKey));
     if(saved?.model){
       ({model,archive}=saved);selected=model.tasks[0]?.id;origin=initialDate();render();
+      savedDraft=Boolean(draftId);
     }
   }
 } catch {
@@ -1571,6 +1577,14 @@ function restorePersonal(){
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:()=>model,applyModel:useRoomModel,restoreLocal:restorePersonal,
   canApply:()=>!scenario.active()&&renameForm.hidden&&!grid.querySelector('.cell-input')&&!busy&&!board.classList.contains('dragging-bar')&&!document.querySelector('dialog[open]:not(#team-dialog):not(.docked)')});
+
+if(draftId){
+  if(savedDraft)showDraftBanner();
+  else await reviewAiDraft(draftId,async next=>{
+    await dbRun('readwrite',store=>store.put({model:next,archive:null},documentKey));
+    replaceSchedule(next,monday(next.start));
+  });
+}
 
 document.addEventListener('keydown',event=>{
   const key=event.key.toLowerCase(),redo=key==='y'||event.shiftKey;

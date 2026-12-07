@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="ant-schedule.css">
 <link rel="stylesheet" href="toolbar.css">
 <link rel="stylesheet" href="planning-studio.css">
+<link rel="stylesheet" href="ai-draft.css">
 <script src="schedule-shell.js" type="module"></script>
 </head>
 <body>
@@ -42,6 +43,7 @@
       <button type="button" class="analysis-link" data-act="analysis" aria-label="Open S-Curve"><i data-icon="progress"></i>S-Curve</button>
     </div>
     <div class="top-actions">
+      <a class="button" href="/api/access">Grantt Access</a>
       <input type="file" id="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
     </div>
   </div>
@@ -50,6 +52,25 @@
   <span>ตัวอย่างเดือนปัจจุบัน · การแก้ไขมีผลเฉพาะแท็บนี้</span>
   <a href="./">กลับไปที่แผนงาน</a>
 </aside>
+<aside id="ai-draft-banner" aria-label="แผนแยกจาก AI" hidden>
+  <span>แผนจากร่าง AI</span><a href="./">กลับแผนหลัก</a>
+</aside>
+<dialog id="ai-draft-review" aria-labelledby="ai-draft-title">
+  <header class="dialog-head"><h2 id="ai-draft-title">ตรวจร่างแผนจาก AI</h2></header>
+  <div class="dialog-body">
+    <p role="status">กำลังโหลดร่างแผน…</p>
+    <dl data-draft-metrics></dl>
+    <details data-draft-assumptions hidden open><summary>สมมติฐานที่ต้องตรวจ</summary><ul></ul></details>
+    <div data-draft-table hidden tabindex="0" role="region" aria-label="รายการงานในร่างแผน">
+      <table><thead><tr><th>WBS</th><th>Task</th><th>Cal. Days</th><th>Predecessor</th><th>Start</th><th>Finish</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <footer class="dialog-footer end">
+    <a class="button" href="./">กลับแผนหลัก</a>
+    <a class="button" data-draft-login hidden>Sign in</a>
+    <button class="button primary" type="button" data-draft-apply disabled>Apply to Grantt</button>
+  </footer>
+</dialog>
 <main>
   <nav id="overview" class="phase-navigator" aria-label="Project phases"></nav>
   <section class="workspace" aria-label="แผนงาน">

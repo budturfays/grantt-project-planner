@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/bridge?granttRoute=/mcp" },
+    { "source": "/api/access", "destination": "/api/bridge?granttRoute=/api/access" },
+    { "source": "/api/rooms", "destination": "/api/bridge?granttRoute=/api/rooms" },
+    { "source": "/api/rooms/:id", "destination": "/api/bridge?granttRoute=/api/rooms/:id" },
+    { "source": "/api/reports", "destination": "/api/bridge?granttRoute=/api/reports" },
+    { "source": "/api/reports/:id", "destination": "/api/bridge?granttRoute=/api/reports/:id" },
+    { "source": "/api/ai-drafts/:id", "destination": "/api/bridge?granttRoute=/api/ai-drafts/:id" }
+  ]
+}

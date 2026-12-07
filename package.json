@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@vercel/blob": "2.4.0",
     "antd": "^5.29.3",
     "esbuild": "^0.25.12",
     "jspdf": "^3.0.4",
@@ -9,6 +10,6 @@
   "name": "newman-project-schedule",
   "private": true,
   "scripts": {
-    "build": "node scripts/build-ui.mjs && node scripts/build-worker.mjs"
+    "build": "node scripts/build-ui.mjs && node scripts/build-vercel.mjs"
   }
 }

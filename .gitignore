@@ -2,7 +2,7 @@ node_modules/
 dist/schedule-shell.js
 dist/server/
 .openai/
+.vercel/
+public/
 .env
 .env.*
-/dist/schedule-template.xlsx
-/dist/curve-report.xlsx
