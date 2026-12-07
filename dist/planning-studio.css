@@ -38,10 +38,17 @@
 #inspector-status {border:1px solid #dce4ee;background:#f3f6fa;padding:3px 7px;border-radius:20px;color:#40546c;font-size:12px;font-weight:650}
 #inspector-status[data-state=done]{color:#19624c;background:#e3f5ec;border-color:#c8ebdb}
 #inspector-status[data-state=active]{color:#205697;background:#eaf2ff;border-color:#cfe0f8}
-#task-dialog .inspector-people .field {display:flex;align-items:center;gap:6px;margin:0}
-#task-dialog .inspector-people select {width:auto;min-width:51px;padding:3px 5px;min-height:31px}
-#inspector-owners {display:flex;gap:4px 8px;flex-wrap:wrap;min-width:0}
-.inspector-owner {display:inline-flex;align-items:center;gap:4px;color:#314a64;font-size:13px;overflow-wrap:anywhere}
+#task-dialog .inspector-people {--assignment-control-height:36px;gap:8px 12px}
+#task-dialog .inspector-people .field {flex-flow:row nowrap;flex:none;align-items:center;gap:8px;margin:0}
+#task-dialog .inspector-people :is(select,[data-inspector-assign]) {
+  box-sizing:border-box;min-block-size:var(--assignment-control-height);
+  padding:4px 8px;border:1px solid var(--edge);border-radius:6px;
+}
+#task-dialog .inspector-people select {inline-size:auto;min-inline-size:64px}
+#task-dialog .inspector-people [data-inspector-assign] {background:#fff}
+#task-dialog .inspector-people [data-inspector-assign]:hover {background:#eef4fd;text-decoration:none}
+#inspector-owners {display:flex;align-items:center;gap:6px 10px;flex:1 1 100px;flex-wrap:wrap;min-inline-size:0}
+.inspector-owner {display:inline-flex;align-items:center;gap:4px;max-inline-size:100%;color:#314a64;font-size:13px;overflow-wrap:anywhere}
 .inspector-owner > span {
   flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;
   background:color-mix(in srgb,var(--inspector-accent) 16%,white);color:#203957;font:700 10px/1 system-ui;
@@ -67,6 +74,7 @@
   #task-dialog .inspector-hero,#task-dialog .inspector-section {padding:11px 13px}
   #task-dialog.docked .dialog-head h2 {font-size:14px}
   #task-dialog .inspector-name {font-size:19px}
+  #task-dialog .inspector-people {--assignment-control-height:40px}
 }
 #toolbar-display-slot,#toolbar-critical-slot,.commandbar #toolbar-navigation,.commandbar #toolbar-display{display:contents}
 .workspace-subbar{
