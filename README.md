@@ -70,7 +70,9 @@ Open [http://localhost:8080](http://localhost:8080). The app opens with an examp
 Import this GitHub repository into Vercel with `main` as the production branch. Vercel uses `vercel.json` to run the build and deploy automatically after pushes. Connect a **private** Vercel Blob store, then configure `GRANTT_ACCESS_KEY` for the shared workspace and a separate `GRANTT_MCP_TOKEN` for AI clients.
 
 - For Team Sync, hosted reports and AI draft review, use **Grantt Access** with username `grantt` and the workspace access key.
-- MCP clients that support an authorization header can use the deployed `/mcp` endpoint with `Authorization: Bearer <token>`. Call `grantt_planning_rules` and then `grantt_create_draft`, and share the returned review link.
+- MCP clients that support an authorization header can use the deployed `/mcp` endpoint with `Authorization: Bearer <token>`.
+- Use `grantt_planning_rules` to read the scheduling rules, `grantt_preview_plan` to validate an unsaved plan, and `grantt_create_draft` to save it and return a review link.
+- Use `grantt_analyze_draft` to inspect Critical Path, float, milestones, or Lookahead. Use `grantt_compare_drafts` to compare two saved drafts by WBS. Both accept draft IDs or review links. Keep WBS stable across drafts for the most useful comparison.
 
 ### Excel export / ส่งออก Excel
 
