@@ -165,15 +165,15 @@ function sample() {
   });
   const p1=phase('Engineering & Preparation');
   const a=task('Site survey & verification',p1,2,1,'Site Engineer');
-  const b=task('Shop drawings & approval',p1,4,.75,'Design Team',a);
-  const c=task('Material procurement',p1,5,.4,'Procurement',b,-1);
+  const b={...task('Shop drawings & approval',p1,4,.75,'Design Team',a),priority:'P2'};
+  const c={...task('Material procurement',p1,5,.4,'Procurement',b,-1),priority:'P3'};
   const p2=phase('Installation');
-  const d=task('Support & hanger installation',p2,3,0,'Site Team',c);
-  const e=task('Duct & pipe installation',p2,4,0,'MEP Team',d);
-  const f=task('Installation inspection',p2,0,0,'QC Engineer',e);
+  const d={...task('Support & hanger installation',p2,3,0,'Site Team',c),priority:'P1'};
+  const e={...task('Duct & pipe installation',p2,4,0,'MEP Team',d),priority:'P2'};
+  const f={...task('Installation inspection',p2,0,0,'QC Engineer',e),priority:'P1'};
   const p3=phase('Testing & Handover');
-  const g=task('Testing & commissioning',p3,2,0,'Commissioning',f);
-  const h=task('Client handover',p3,0,0,'Project Manager',g);
+  const g={...task('Testing & commissioning',p3,2,0,'Commissioning',f),priority:'P1'};
+  const h={...task('Client handover',p3,0,0,'Project Manager',g),priority:'P2'};
   const example={title:'MEP Installation Schedule',start,weekend:[0,6],holidays:[],file:'',sheet:'',tasks:[p1,a,b,c,p2,d,e,f,p3,g,h]};
   // Seed progress from the day before work starts through today's reporting date.
   const snapshots=[
@@ -652,7 +652,8 @@ function rowHTML(row,fields=visibleFields) {
   const workEdit=!row.summary&&row.duration!==0&&row.start!=null?' data-grid-work title="คลิกเพื่อแก้วันทำงาน"':'';
   const work='<span class="extra center"'+workEdit+'>'+esc(row.work??'—')+'</span>';
   const milestone=row.summary?'—':'<input type="checkbox" class="milestone-toggle" aria-label="Milestone '+esc(task.name)+'"'+(task.duration===0?' checked':'')+'>';
-  const values={priority:'<span class="extra"><b class="priority-tag '+esc(task.priority||'')+'">'+esc(task.priority||'—')+'</b></span>',owners:extra((task.owners??[]).join(', ')),wbs:'<span class="wbs" title="'+row.wbs+'"><span>'+row.wbs+'</span></span>',task:name,
+  const priorityTag=task.priority?'<b class="priority-tag '+esc(task.priority)+'">'+esc(task.priority)+'</b>':'';
+  const values={priority:'<span class="extra">'+priorityTag+'</span>',owners:extra((task.owners??[]).join(', ')),wbs:'<span class="wbs" title="'+row.wbs+'"><span>'+row.wbs+'</span></span>',task:name,
     start:dateCell(row.start),end:dateCell(row.end,variance),milestone:'<span class="milestone-cell">'+milestone+'</span>',
     progress:'<span class="progress">'+(row.summary?percent(row.progress):'<button class="quick-percent" data-act="quick-progress" data-id="'+esc(id)+'" aria-label="Update progress '+esc(task.name)+'">'+percent(row.progress)+'</button>')+'</span>',duration:extra(row.duration,'center'),work,
     mode:extra(row.summary?'':task.mode,'center'),dep:extra(depText(task.deps,plan.index)),lead:extra(task.lead),
