@@ -4,6 +4,10 @@ Grantt is a browser-based Gantt chart and project schedule planner. Build a work
 
 Grantt คือเว็บแอปวางแผนและติดตามโครงการด้วย Gantt Chart ใช้จัดลำดับงาน กำหนดงานที่ต้องทำก่อนหรือหลัง และดูว่างานจริงเดินตามแผนหรือไม่ ใช้ได้กับโครงการหลายประเภท เช่น งานก่อสร้าง งานระบบ งานพัฒนาผลิตภัณฑ์ และงานเปิดตัวสินค้า
 
+## Screenshot / ภาพตัวอย่าง
+
+![Grantt Project Planner split view showing a sample project's task grid, Gantt timeline, progress curve, and Lookahead](docs/grantt-split-view.jpg)
+
 ## Features / ความสามารถ
 
 | Feature | วิธีใช้ |
