@@ -57,6 +57,8 @@
 .project-meta .context span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .project-meta svg {width:13px;height:13px;flex:none}
 .project-meta #project-dates {white-space:nowrap;font-variant-numeric:tabular-nums}
+.project-brand {white-space:nowrap}
+.project-brand a {color:inherit;text-decoration:underline;text-underline-offset:.2em}
 .project-head .project-summary {
   grid-area:progress;
   display:flex;
