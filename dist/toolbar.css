@@ -209,8 +209,17 @@ main{padding-top:8px}.phase-navigator{padding-bottom:8px}.phase-stop{padding-blo
 #task-impact{padding:7px 9px;background:#fff4db;color:#775522;border-radius:5px;font-size:13px}
 #toast button{margin-inline-start:8px;border:1px solid currentColor;border-radius:4px;background:transparent;color:inherit;padding:3px 6px;cursor:pointer;pointer-events:auto}
 .bar-gesture-preview{white-space:pre-line;max-width:min(300px,85vw)}
-.pdf-stage{position:fixed;inset:0 auto auto 0;opacity:0;max-height:none;overflow:visible;padding:0;pointer-events:none}
-.pdf-stage .sheet-head>span,.pdf-stage .sheet-row>:is(.date,.progress){display:block}
+.export-stage{position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none}
+.board.export-board{min-height:0;max-height:none;height:auto;overflow:visible;padding:0}
+.export-board .grid.export-grid{min-width:0;grid-template-columns:var(--left) var(--chart)}
+.export-board :is(.chart-head,.sheet-head,.sheet-body){position:relative;top:auto;left:auto}
+.export-board[data-view] .export-grid :is(.sheet-head,.sheet-row){grid-template-columns:var(--fields)}
+.export-board .sheet-row{height:var(--export-row);min-height:0;grid-template-rows:calc(var(--export-main-row) - 1px) 1fr}
+.export-board .sheet-note-lane{display:flex;grid-column:1/-1;grid-row:2;height:100%}
+.board.export-board[data-view] .sheet-head [data-column],.board.export-board[data-view] .sheet-row :is(.date,.progress){display:block}
+.export-board :is(.sheet-head [data-column],.sheet-row .txt,.sheet-row .extra){
+  min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 .pdf-options{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));align-items:end;gap:8px 12px;margin-bottom:10px}
 .pdf-options label{display:grid;gap:3px;min-width:0;color:var(--muted);font-size:12px;font-weight:600}
 .pdf-content .pdf-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}

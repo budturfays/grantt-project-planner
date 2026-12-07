@@ -23,15 +23,19 @@ function text(ctx,value,x,y,size=14,weight=400,ink='#192b43'){
 function paintCell(ctx,value,x,y,width,height,weight){
   ctx.save();ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();
   ctx.font=weight+' 13px "Segoe UI",Tahoma,sans-serif';
-  const words=Array.from(new Intl.Segmenter('th',{granularity:'word'}).segment(value),v=>v.segment);
-  let lines=[''];
-  for(const word of words){
-    const last=lines.length-1;
-    if(lines[last] && ctx.measureText(lines[last]+word).width>width-9){lines.push(word.trimStart());}
-    else lines[last]+=word;
+  let label=value.replace(/\s+/g,' ').trim();
+  const available=width-9;
+  if(ctx.measureText(label).width>available){
+    const segments=Array.from(new Intl.Segmenter().segment(label),entry=>entry.segment);
+    let low=0,high=segments.length;
+    while(low<high){
+      const mid=Math.ceil((low+high)/2);
+      if(ctx.measureText(segments.slice(0,mid).join('')+'…').width<=available)low=mid;
+      else high=mid-1;
+    }
+    label=segments.slice(0,low).join('').trimEnd()+'…';
   }
-  const first=y+height/2-(lines.length-1)*8+4;
-  lines.forEach((s,i)=>text(ctx,s,x+5,first+i*16,13,weight));ctx.restore();
+  text(ctx,label,x+5,y+height/2+4,13,weight);ctx.restore();
 }
 async function svgLayer(node){
   if(!node)return null;

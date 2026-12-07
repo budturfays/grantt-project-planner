@@ -674,7 +674,7 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
   const last=origin+span-1;
   let top=0;
   const bars=rows.map((row,i)=>{
-    const hasNote=Boolean(row.task.comments?.length);
+    const hasNote=axis.includeNotes!==false&&Boolean(row.task.comments?.length);
     const {full=height+(hasNote?noteHeight:0),task=height}=heights[i]??{};
     const center=top+task/2;top+=full;
     const previous=live&&axis.simulated?plan.index.get(row.task.id):null;
@@ -698,7 +698,7 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       bar+='<button tabindex="-1" data-act="edit" data-id="'+row.task.id+'" class="bar '+(milestone?'milestone':row.summary?'phase':'')+(driving?' critical-bar':group?' critical-group':'')+(moved?' sim-changed':'')+
         '" title="'+title+'" aria-label="'+title+'" style="left:'+left+'px;width:'+(right-left)+'px"><b style="width:'+paint+'%"></b></button>';
       if(barLabels)bar+=barLabel(row,left,right,span*width);
-      if(!row.summary){
+      if(!row.summary&&!axis.exporting){
         const control=(kind,x,label)=>'<button type="button" class="bar-control '+kind+'" data-bar-control="'+kind+'" data-id="'+esc(row.task.id)+'" style="left:'+Math.max(5,Math.min(span*width-5,x))+'px" aria-label="'+label+' '+esc(row.task.name)+'" title="'+label+'"></button>';
         if(row.start>=origin){
           bar+=control('link-start',left-7,'Link to Start');
@@ -722,7 +722,7 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       const anchor=position?' data-anchor-x="'+Math.min(position.right,position.left+10)+'" data-anchor-y="'+position.y+'"':'';
       notes.push(commentNote(row.task,'data-x="'+x+'" data-y="'+y+'"'+anchor+' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight Alt+Home"'));
     }
-    if(live&&row.start!=null&&row.end!=null){
+    if(live&&!axis.exporting&&row.start!=null&&row.end!=null){
       const start=(row.start-origin)*width,end=(row.end-origin+1)*width;
       bar+='<button class="bar-jump" hidden type="button" data-act="show-bar" data-id="'+esc(row.task.id)+'" data-start="'+start+'" data-end="'+end+'" title="'+esc(row.task.name+' · '+fmt(row.start))+'" aria-label="ไปยัง '+esc(row.task.name)+'">'+icon('left',15)+'</button>';
     }
@@ -868,21 +868,61 @@ function redrawChart(rows,leftWidth){
   bindOverlay({board,grid,origin,span,profile,series:overlaySeries,fmt});
   updateBarJumps();
 }
-export function readExportGrid(read){
-  if(view!=='gantt'||!grid.querySelector('.sheet-row.selected .row-add-actions'))return read(grid);
-  const copy=grid.cloneNode(false);
-  copy.removeAttribute('id');
-  copy.inert=true;
-  Object.assign(copy.style,{position:'fixed',left:'0',top:'0',opacity:'0',minWidth:'0',width:grid.offsetWidth+'px'});
-  for(const selector of ['.sheet-head','.sheet-body'])copy.append(grid.querySelector(selector).cloneNode(true));
-  copy.querySelectorAll('.row-add-actions').forEach(node=>node.remove());
-  board.append(copy);
+const exportMeasure=document.createElement('canvas').getContext('2d');
+function readExportLayout({mode,rows,fields,axis,width,includeNotes=false},read){
+  const stage=document.createElement('div'),output=document.createElement('div'),copy=document.createElement('div');
+  stage.className='export-stage';stage.inert=true;
+  output.className='board export-board';output.dataset.view=mode;
+  copy.className='grid export-grid';
+  copy.innerHTML=sheetMarkup(rows,fields);
+  copy.querySelectorAll('.row-add-actions,.row-edit').forEach(node=>node.remove());
+  if(!includeNotes)copy.querySelectorAll('.sheet-note-lane').forEach(node=>node.remove());
+
+  const boardStyle=getComputedStyle(board),mainHeight=parseFloat(boardStyle.getPropertyValue('--row'));
+  const noteHeight=includeNotes&&rows.some(row=>row.task.comments?.length)?parseFloat(boardStyle.getPropertyValue('--comment-lane')):0;
+  const rowHeight=mainHeight+noteHeight;
+  copy.style.setProperty('--export-row',rowHeight+'px');
+  copy.style.setProperty('--export-main-row',mainHeight+'px');
+  const liveWidths=grid.style.getPropertyValue('--fields').split(' ').map(parseFloat);
+  exportMeasure.font='700 14px '+boardStyle.fontFamily;
+  const widths=fields.map(([key,label,min])=>{
+    const task=key==='task';
+    const current=liveWidths[visibleFields.findIndex(([id])=>id===key)]??min;
+    let needed=exportMeasure.measureText(label).width+22;
+    for(const cell of copy.querySelectorAll('[data-field="'+key+'"]')){
+      const value=(cell.querySelector('.txt')?.textContent??cell.textContent).replace(/\s+/g,' ').trim();
+      const adornments=task?(parseFloat(cell.style.getPropertyValue('--indent'))||0)+
+        (cell.querySelector('.row-mark')?26:0)+(cell.querySelector('.row-warning')?20:0):0;
+      needed=Math.max(needed,exportMeasure.measureText(value).width+adornments+22);
+    }
+    return Math.ceil(Math.max(current,Math.min(task?520:260,needed)));
+  });
+  const left=mode==='timeline'?0:widths.reduce((sum,value)=>sum+value,0);
+  const timelineWidth=mode==='list'?0:axis.span*width;
+  copy.style.setProperty('--fields',widths.map(value=>value+'px').join(' '));
+  copy.style.setProperty('--left',left+'px');
+  copy.style.setProperty('--natural',left+'px');
+  copy.style.setProperty('--chart',timelineWidth+'px');
+  copy.style.setProperty('--day',width+'px');
+  const bodyWidth=Math.ceil(left+timelineWidth);
+  output.style.width=copy.style.width=bodyWidth+'px';
+  output.append(copy);stage.append(output);document.body.append(stage);
   try{
-    const rows=Array.from(copy.querySelectorAll('.sheet-row'),node=>plan.index.get(node.dataset.row));
-    const chart=gantt(rows,sheetHeights(copy),parseFloat(grid.style.getPropertyValue('--day')));
-    copy.insertAdjacentHTML('beforeend',chart.html);
+    if(mode!=='list'){
+      const preview=axis.simulated?scenario.projection():null;
+      const chartRows=preview?rows.map(row=>preview.index.get(row.task.id)??row):rows;
+      const heights=rows.map(()=>({full:rowHeight,task:mainHeight}));
+      copy.insertAdjacentHTML('beforeend',gantt(chartRows,heights,width,{...axis,includeNotes,exporting:true}).html);
+      if(includeNotes)layoutFloatingNotes(copy.querySelector('.chart-body'));
+    }
     return read(copy);
-  }finally{copy.remove();}
+  }finally{stage.remove();}
+}
+export function readExportGrid(read,{includeNotes=false}={}){
+  const rows=Array.from(grid.querySelectorAll('.sheet-row'),node=>plan.index.get(node.dataset.row));
+  return readExportLayout({mode:view,rows,fields:visibleFields,includeNotes,
+    axis:{origin,span,scale,live:true,simulated:!!scenario.projection()},
+    width:parseFloat(grid.style.getPropertyValue('--day'))||0},read);
 }
 export function pdfPhases(){
   return plan.rows.filter(row=>!row.parent&&row.summary&&row.start!=null).map(row=>({
@@ -912,27 +952,11 @@ export function readPdfGrid(options,read){
   if(start!=null)Object.assign(axis,axisFor([{start,end}]));
   axis.showToday=showToday!==false;
   const definitions=options.fields?columns.available().filter(([key])=>key==='task'||options.fields.includes(key)):visibleFields;
-  const widths=grid.style.getPropertyValue('--fields').split(' ').map(parseFloat);
-  const fields=definitions.map(([key,,fallback])=>{
-    const width=widths[visibleFields.findIndex(([id])=>id===key)]??fallback;
-    return key==='task'?Math.max(240,Math.min(350,width)):width;
-  });
-  const left=fields.reduce((sum,width)=>sum+width,0),timelineWidth=Math.max(420,Math.min(1200,axis.span*36));
-  const width=timelineWidth/axis.span;
-  const stage=document.createElement('div'),copy=document.createElement('div');
-  stage.className='board pdf-stage';stage.dataset.view='gantt';stage.inert=true;
-  copy.className='grid';
-  copy.style.setProperty('--fields',fields.map(field=>field+'px').join(' '));
-  copy.style.setProperty('--left',left+'px');copy.style.setProperty('--natural',left+'px');
-  copy.style.setProperty('--chart',timelineWidth+'px');copy.style.setProperty('--day',width+'px');
-  copy.innerHTML=sheetMarkup(rows,definitions);
-  copy.querySelectorAll('.row-add-actions,.sheet-note-lane').forEach(node=>node.remove());
-  stage.append(copy);document.body.append(stage);
-  try{
-    copy.insertAdjacentHTML('beforeend',gantt(rows,sheetHeights(copy),width,axis).html);
+  const width=Math.max(420,Math.min(1200,axis.span*36))/axis.span;
+  return readExportLayout({mode:'gantt',rows,fields:definitions,axis,width},copy=>{
     const dates=fmt(axis.origin,'full')+' – '+fmt(axis.origin+axis.span-1,'full');
     return read(copy,{title:options.title?.trim()||model.title,range:phase?phase.task.name+' · '+dates:dates});
-  }finally{stage.remove();}
+  });
 }
 const field=(label,control,hint='')=>'<label class="field"><span>'+label+'</span>'+control+(hint?'<small>'+hint+'</small>':'')+'</label>';
 const projectedTasks=()=>{
@@ -1284,7 +1308,7 @@ async function download(report=false,refresh=false) {
       downloadURL=URL.createObjectURL(curve);link.href=downloadURL;link.download=filename;link.hidden=false;
       $('#download-file').textContent=filename;$('#download-hint').textContent='รายงาน Excel มีกราฟ S-Curve และข้อมูลที่ใช้วาดกราฟ';return;
     }
-    const webView=await captureWebView(board,grid).catch(error=>{
+    const webView=await document.fonts.ready.then(()=>readExportGrid(copy=>captureWebView(board,copy),{includeNotes:true})).catch(error=>{
       console.warn('Excel web view capture failed',error);
       return null;
     });

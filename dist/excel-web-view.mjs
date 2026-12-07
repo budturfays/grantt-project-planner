@@ -15,14 +15,11 @@ function activeRules(rules){
 }
 
 export async function captureWebView(board,grid){
-  await document.fonts.ready;
-  const workspace=board.closest('.workspace'), mode=board.dataset.view;
-  const tableWidth=mode==='timeline'?0:parseFloat(grid.style.getPropertyValue('--natural'))||0;
-  const chartWidth=mode==='list'?0:parseFloat(grid.style.getPropertyValue('--chart'))||0;
-  const width=Math.ceil(Math.max(board.clientWidth,tableWidth+chartWidth));
+  const workspace=board.closest('.workspace'), exportBoard=grid.parentElement,mode=exportBoard.dataset.view;
+  const width=grid.offsetWidth;
   const html=document.documentElement.cloneNode(false), body=document.body.cloneNode(false);
   const frame=board.parentElement.cloneNode(false), sheet=workspace.cloneNode(false);
-  const captureBoard=board.cloneNode(true), captureGrid=captureBoard.querySelector('#grid');
+  const captureBoard=exportBoard.cloneNode(true);
   const legend=workspace.querySelector('.legend').cloneNode(true);
   const title=document.createElement('div');
   title.className='excel-view-title';
@@ -34,23 +31,12 @@ export async function captureWebView(board,grid){
     html,body{margin:0!important;padding:0!important;background:white!important;display:block!important}
     .workspace{margin:0!important;position:static!important;display:block!important;width:100%;border:0!important;overflow:visible!important}
     .excel-view-title{height:48px;padding:12px 14px;font-size:18px;font-weight:700}
-    #board{min-height:0!important;max-height:none!important;height:auto!important;padding:0!important;overflow:hidden!important}
-    #board #grid{width:${width}px!important;min-width:0!important}
-    #grid :is(.inspect-cursor,.bar-jump){visibility:hidden!important}
     .workspace>.legend{display:flex;align-items:center;padding:6px 14px;height:34px;overflow:hidden}
     `;
   html.append(style,body);body.append(sheet);
   sheet.classList.remove('focused');sheet.append(title,frame);
   frame.append(captureBoard);
   if(mode!=='list')sheet.append(legend);
-  if(mode==='gantt'){
-    captureGrid.style.setProperty('--left',tableWidth+'px');
-    captureGrid.style.setProperty('--table-overflow','0px');
-    captureGrid.style.setProperty('--table-scroll','0px');
-    captureGrid.classList.remove('pin-wbs','pin-task');
-  }
-  const labels=captureGrid.querySelector('.curve-scale-labels');
-  if(labels)labels.setAttribute('transform','translate('+labels.dataset.exportX+' 0)');
   const height=48+grid.offsetHeight+(mode==='list'?0:34);
   const scale=Math.min(2,12000/width,12000/height,Math.sqrt(20e6/(width*height)));
   const canvas=document.createElement('canvas');
