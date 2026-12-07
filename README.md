@@ -10,14 +10,41 @@ Grantt คือเว็บแอปวางแผนและติดตา�
 
 ## Features / ความสามารถ
 
-| Feature | วิธีใช้ |
-| --- | --- |
-| **Gantt and task grid** | เลือกมุมมอง Split, Grid หรือ Timeline จัดงานหลักและงานย่อยด้วย WBS และแก้วันที่หรือ Work Days ในตาราง |
-| **Dependencies and calendars** | กำหนด FS, SS, FF หรือ SF พร้อม lead/lag แล้วตั้งวันทำงานและวันหยุดของโครงการ |
-| **Schedule analysis** | ใช้ Critical Path และ Total Float ตรวจงานสำคัญ ลองเลื่อนงานใน What-if และเปรียบเทียบกับ Baseline หรือ Revision |
-| **Progress tracking** | ดู Planned เทียบกับ Actual ใน S-Curve ใช้ Variance ตรวจงานที่ตามแผนไม่ทัน และใช้ Lookahead ดูงานใกล้ถึงกำหนด |
-| **Files and reports** | นำเข้า Excel (.xlsx, .xlsm) ส่งออกแผนเป็น PDF หรือ PNG และดาวน์โหลดรายงาน HTML |
-| **Example and templates** | เริ่มจากโครงการตัวอย่างหรือเลือกแม่แบบ Ductwork installation, Piping installation หรือ Testing & commissioning แล้วปรับให้ตรงกับงาน |
+### Build and edit a schedule
+
+- **WBS, phases and milestones** · จัดงานหลักและงานย่อยได้สูงสุด 8 ระดับ ขยายหรือพับทั้งแผนได้ และใช้ Milestone ระบุวันตรวจรับหรือวันส่งมอบ
+- **Inline and drag editing** · แก้วันที่ ระยะเวลา และ % Done จากตารางได้โดยตรง หรือลากแถบงานเพื่อเลื่อนและปรับช่วงเวลา พร้อม Undo และ Redo
+- **Dependencies and work calendars** · เชื่อมงานแบบ FS, SS, FF หรือ SF พร้อม lead/lag แบบวันทำงานหรือวันปฏิทิน เลือกคำนวณวันเริ่มแบบ Auto หรือกำหนดเองแบบ Manual และตั้งวันหยุดโครงการได้
+- **Blank projects, samples and templates** · เริ่มจากแผนเปล่า เปิดตัวอย่างเดือนปัจจุบัน หรือใช้แม่แบบ Ductwork installation, Piping installation และ Testing & commissioning
+
+### Navigate and customize the board
+
+- **Split, Grid and Timeline** · สลับระหว่างตารางกับแผน Gantt, ตารางอย่างเดียว หรือเส้นเวลาอย่างเดียว ปรับความกว้างระหว่างตารางกับกราฟ และเปิด Touch edit สำหรับลากแถบบนจอสัมผัส
+- **Zoom and time scale** · เลือกสเกลตั้งแต่ Hours ถึง Years ใช้ Fit Project หรือ Fit Phase เพื่อจับช่วงงานที่ต้องการดู
+- **Filters and saved views** · ค้นหาด้วยชื่องานหรือ WBS กรองงานใกล้ถึงกำหนด งานล่าช้า งานวิกฤต หรือ Milestone แล้วบันทึกคอลัมน์ ตัวกรอง ช่วงเวลา และเฟสที่พับไว้เป็นมุมมองบนเบราว์เซอร์
+- **Chart colors and layers** · เลือกสีตามเฟสหรือประเภทงาน ใช้ชุดสีสำเร็จรูป และเปิดปิดชื่อบนแถบงาน ลูกศร Dependency หรือ S-Curve overlay
+
+### Analyze changes before committing
+
+- **Critical Path and Total Float** · ดูว่างานใดกำหนดวันจบของโครงการ และงานอื่นมีระยะเผื่อเท่าไร
+- **Dependency Trace** · ไล่ดูงานก่อนหน้าและงานถัดไปของงานที่เลือก พร้อมกระโดดไปยังรายการที่เกี่ยวข้อง
+- **What-if scheduling** · ทดลองเปลี่ยนวันเริ่ม ระยะเวลา หรือ Predecessor หลายงาน ตรวจผลต่อวันจบและ Milestone แล้วเลือกใช้เฉพาะการเปลี่ยนแปลงที่ต้องการ
+- **Revisions and baseline** · บันทึกฉบับแผนพร้อมเหตุผล เปรียบเทียบงานที่เพิ่ม ลบ หรือเปลี่ยน และแสดงช่วงเวลา Baseline บน Gantt
+
+### Track progress and manage work
+
+- **S-Curve and progress history** · บันทึก Actual ตาม Status Date เทียบกับ Planned ทั้งระดับโครงการและเฟส ตรวจย้อนหลังได้ทั้งจากกราฟและตารางน้ำหนักงาน
+- **Variance and Lookahead** · กด Variance เพื่อดู % ตามแผนเทียบกับ % จริงของงานที่ตามแผนไม่ทัน โดยขึ้นงาน Critical ก่อน ใช้ Lookahead ดูงานที่จะครบกำหนดใน 14 หรือ 30 วัน งานค้าง และ Milestone
+- **Task details and activity history** · ระบุผู้รับผิดชอบ Priority และรายละเอียดงาน แนบไฟล์ แสดงความคิดเห็นผ่านโน้ตบนแผน และตรวจประวัติการแก้ไข
+- **Time & Cost** · เปรียบเทียบชั่วโมงประมาณการกับกำลังคนรายสัปดาห์ บันทึกชั่วโมงจริงและค่าแรง แล้วส่งออก Timesheet เป็น CSV
+
+### Save, share and export
+
+- **Browser autosave** · เก็บแผนงานในเบราว์เซอร์บนเครื่องที่ใช้งาน เพื่อกลับมาแก้แผนเดิมได้
+- **Team Sync** · สร้างหรือเข้าห้องแชร์ผ่านลิงก์เพื่อซิงก์งาน ความคืบหน้า และ Revision เมื่อระบบมี Worker backend หากแก้ข้อมูลเดียวกันพร้อมกันสามารถเก็บฉบับของตัวเองเป็นห้องแยกได้
+- **Excel import and export** · นำเข้า `.xlsx` หรือ `.xlsm` และส่งออกสมุดงานที่อัปเดตโดยเก็บ VBA ของไฟล์ `.xlsm` ที่รองรับ การส่งออกแผนที่สร้างใหม่และรายงาน S-Curve ต้องใช้ไฟล์แม่แบบตามหัวข้อ Excel export ด้านล่าง
+- **PDF and PNG** · ส่งออกภาพ Gantt หรือเปิด PDF Preview เพื่อเลือกขนาดกระดาษ A3/A4 ช่วงวันที่ เฟส ตัวกรอง และคอลัมน์ก่อนดาวน์โหลด
+- **Read-only reports** · ดาวน์โหลดรายงาน HTML ของแผนปัจจุบันหรือ Revision ที่เลือก หรือสร้างลิงก์อ่านอย่างเดียวเมื่อระบบมี Worker backend
 
 ## Run locally / เปิดในเครื่อง
 
