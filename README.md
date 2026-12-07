@@ -1,5 +1,7 @@
 # Grantt Project Planner
 
+[Open Grantt Project Planner](https://grantt-project-planner.vercel.app/)
+
 Grantt is a browser-based Gantt chart and project schedule planner. Build a work breakdown structure (WBS), link tasks, and track planned and actual progress. Use it for construction, engineering, product launches, or any project with interdependent work.
 
 Grantt คือเว็บแอปวางแผนและติดตามโครงการด้วย Gantt Chart ใช้จัดลำดับงาน กำหนดงานที่ต้องทำก่อนหรือหลัง และดูว่างานจริงเดินตามแผนหรือไม่ ใช้ได้กับโครงการหลายประเภท เช่น งานก่อสร้าง งานระบบ งานพัฒนาผลิตภัณฑ์ และงานเปิดตัวสินค้า
