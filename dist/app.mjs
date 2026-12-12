@@ -192,6 +192,21 @@ function sample() {
 }
 
 const compactView=matchMedia('(max-width:640px), (pointer:coarse) and (max-height:500px)');
+const mobileFocus=document.createElement('button');
+mobileFocus.type='button';
+mobileFocus.className='mobile-focus';
+mobileFocus.dataset.act='focus';
+mobileFocus.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+  '<path class="expand" d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/>'+
+  '<path class="shrink" d="M4 9h5V4M20 9h-5V4M9 20v-5H4M15 20v-5h5"/></svg>';
+workspace.append(mobileFocus);
+function setScheduleFocus(on){
+  workspace.classList.toggle('focused',on);
+  workspace.querySelector('.focus-toggle').setAttribute('aria-pressed',String(on));
+  mobileFocus.title=on?'Exit full screen':'Full screen';
+  mobileFocus.setAttribute('aria-label',mobileFocus.title);
+}
+setScheduleFocus(false);
 const preferredView=()=>compactView.matches?'timeline':'gantt';
 let model=sample(),archive=null,plan,origin=model.start,span=21,view=compactView.matches?'list':'gantt',arrows=true,query='',selected=model.tasks[1]?.id;
 let criticalOn=false,barLabels=true,critical;
@@ -1478,7 +1493,7 @@ document.addEventListener('click',event=>{
     }
     case 'arrows':arrows=!arrows;render();break;
     case 'delete':deleteTask();break;
-    case 'focus': {const on=board.closest('.workspace').classList.toggle('focused');target.setAttribute('aria-pressed',on);break;}
+    case 'focus':setScheduleFocus(!workspace.classList.contains('focused'));break;
     case 'holiday':holiday();$('#holidays .holiday:last-child input')?.focus();break;
     case 'remove-holiday':target.closest('.holiday').remove();break;
   }
@@ -1640,8 +1655,7 @@ document.addEventListener('keydown',event=>{
   }
   if(event.key==='Escape'&&taskDialog.matches('.docked[open]:not([hidden])')&&!document.querySelector('dialog:modal')){taskDialog.close();return;}
   if(event.key==='Escape'&&!document.querySelector('dialog[open]')){
-    board.closest('.workspace').classList.remove('focused');
-    action('focus').setAttribute('aria-pressed','false');
+    setScheduleFocus(false);
   }
   if(event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented||document.querySelector('dialog:modal')||
     event.target.closest('input,textarea,select,[contenteditable],.ant-dropdown,[popover]:popover-open'))return;

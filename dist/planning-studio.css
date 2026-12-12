@@ -227,3 +227,25 @@
   }
   .mobile-row-actions button:disabled{opacity:.45}
 }
+
+.mobile-focus{display:none}
+@media (max-width:640px), (pointer:coarse) and (max-height:500px) {
+  .workspace:not(.focused){position:relative}
+  .workspace.focused{inset:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  body:has(.workspace.focused){overflow:hidden}
+  .workspace .commandbar{margin-right:44px}
+  .workspace .focus-toggle,.workspace.focused .mobile-focus .expand,
+  .workspace:not(.focused) .mobile-focus .shrink{display:none}
+  .workspace .mobile-focus{
+    display:grid;place-items:center;position:absolute;right:0;top:0;
+    width:44px;height:44px;background:white;color:#225aa8;
+    border:0;border-left:1px solid var(--line);cursor:pointer;
+  }
+  .workspace.focused .mobile-focus{top:env(safe-area-inset-top);right:env(safe-area-inset-right)}
+  .workspace.focused .commandbar{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .workspace.focused .commandbar>*{flex-shrink:0}
+  .workspace.focused #board{min-height:0}
+  .workspace.focused .board-footer{display:none}
+  .workspace.focused #floating-zoom{max-width:calc(100% - 20px)}
+  .workspace.focused #floating-zoom button.fit-chart{min-width:0;padding-inline:4px}
+}
