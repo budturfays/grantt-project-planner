@@ -49,7 +49,9 @@ q('.layer-controls').append(paletteHost);
 const exportItems=[
   {key:'excel',icon:<DownloadOutlined/>,label:'Export Excel'},
   {key:'pdf',icon:<FilePdfOutlined/>,label:'Export PDF'},
-  {key:'png',icon:<FileImageOutlined/>,label:'Export PNG'}
+  {key:'png',icon:<FileImageOutlined/>,label:'Export PNG',children:[
+    {key:'gantt',label:'Split'},{key:'list',label:'Grid'},{key:'timeline',label:'Timeline'}
+  ]}
 ];
 function Shell(){
   const [colors,updateColors]=useState(initialColors);
@@ -80,7 +82,7 @@ function Shell(){
       if(kind==='pdf'){
         const {pdfSettings}=await import(/* webpackIgnore: true */ '/app.mjs');
         setPdf({...pdfSettings(),prepare:preparePdf});
-      }else await exportChart();
+      }else await exportChart(kind);
     } catch(e){setError(e.message || 'สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง');}
     finally {setBusy('');}
   }

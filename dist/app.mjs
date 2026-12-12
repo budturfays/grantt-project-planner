@@ -950,11 +950,15 @@ function readExportLayout({mode,rows,fields,axis,width,includeNotes=false},read)
     return read(copy);
   }finally{stage.remove();}
 }
-export function readExportGrid(read,{includeNotes=false}={}){
+export function readExportGrid(read,{includeNotes=false,mode=view}={}){
   const rows=Array.from(grid.querySelectorAll('.sheet-row'),node=>plan.index.get(node.dataset.row));
-  return readExportLayout({mode:view,rows,fields:visibleFields,includeNotes,
+  const fields=mode===view?visibleFields:columns.fields(mode==='list'?'list':'gantt');
+  const width=view==='list'&&mode!=='list'
+    ?dayWidth(scale,zoom,board.clientWidth,span,parseInt(getComputedStyle(document.documentElement).getPropertyValue('--day')))
+    :parseFloat(grid.style.getPropertyValue('--day'))||0;
+  return readExportLayout({mode,rows,fields,includeNotes,
     axis:{origin,span,scale,live:true,simulated:!!scenario.projection()},
-    width:parseFloat(grid.style.getPropertyValue('--day'))||0},read);
+    width},read);
 }
 export function pdfPhases(){
   return plan.rows.filter(row=>!row.parent&&row.summary&&row.start!=null).map(row=>({

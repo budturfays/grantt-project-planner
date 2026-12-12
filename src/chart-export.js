@@ -67,17 +67,17 @@ function legend(ctx,y,overlay,baseline){
     text(ctx,label,x+17,y,12,400,'#485c72');x+=ctx.measureText(label).width+36;}
 }
 async function chartLayout(root,report){
-  const view=report?'gantt':q('#board').dataset.view;
-  if(view==='list') throw new Error('เลือกมุมมอง Gantt เพื่อส่งออก PNG');
+  const view=root.parentElement.dataset.view;
+  const gridOnly=view==='list';
   const rows=all('.sheet-row',root), bars=all('.chart-row',root);
   if(!rows.length)throw new Error('ยังไม่มีงานที่แสดงอยู่ในแผน');
-  const sheet=q('.sheet-head',root),chart=q('.chart-head',root),left=view==='timeline'?0:Math.round(sheet.scrollWidth),cw=Math.round(box(chart).width);
+  const sheet=q('.sheet-head',root),chart=q('.chart-head',root),left=view==='timeline'?0:Math.round(sheet.scrollWidth),cw=gridOnly?0:Math.round(box(chart).width);
   const xFor=n=>box(n).left-box(chart).left;
   const monthEndInk=n=>n.classList.contains('month-end')?css(n).color:null;
-  const col=all('.day',chart).map(n=>({x:xFor(n),w:box(n).width,label:q('.day-number',n)?.textContent??n.textContent,initial:q('.day-initial',n)?.textContent,off:n.classList.contains('off'),today:n.classList.contains('today'),monthEndInk:monthEndInk(n)}));
+  const col=gridOnly?[]:all('.day',chart).map(n=>({x:xFor(n),w:box(n).width,label:q('.day-number',n)?.textContent??n.textContent,initial:q('.day-initial',n)?.textContent,off:n.classList.contains('off'),today:n.classList.contains('today'),monthEndInk:monthEndInk(n)}));
   const today=q('.today-line',root);
-  const daily=chart.classList.contains('with-weekdays');
-  const months=all('.month',chart).map(n=>({
+  const daily=chart?.classList.contains('with-weekdays');
+  const months=gridOnly?[]:all('.month',chart).map(n=>({
     x:xFor(n),w:box(n).width,label:n.textContent,monthEndInk:monthEndInk(n),
     short:daily?n.textContent.slice(0,3):n.textContent
   }));
@@ -87,7 +87,7 @@ async function chartLayout(root,report){
   const curveY=svg?parseFloat(svg.style.top)||0:0;
   let height=0;
   const items=rows.map((r,i)=>{
-    const b=bars[i],rect=box(b),values=[...r.children].map(c=>{
+    const b=gridOnly?r:bars[i],rect=box(b),values=[...r.children].map(c=>{
       const milestone=q('.milestone-toggle',c);
       return milestone?(milestone.checked?'Yes':'—'):q('.txt',c)?.textContent??c.textContent;
     });
@@ -96,6 +96,12 @@ async function chartLayout(root,report){
     const caption=label?{name:label.textContent,x:parseFloat(label.style.left),w:box(label).width,h:box(label).height,
       top:box(label).top-rect.top,above:label.classList.contains('above-bar'),inside:label.classList.contains('in-bar')}:null;
     const row={taskHeight:taskHeight||rect.height,label:caption,at:height,h:rect.height,summary:r.classList.contains('summary'),values,indent:parseFloat(q('.task-name',r)?.style.getPropertyValue('--indent'))||0};
+    if(!report&&left&&row.summary){
+      row.stripe=css(r).getPropertyValue('--phase-color').trim();
+      r.classList.remove('selected');
+      row.tint=css(r).backgroundColor;
+    }
+    if(gridOnly){height+=row.h;return row;}
     const bar=q('.bar',b),base=q('.baseline-bar',b);
     if(bar)row.bar={critical:bar.classList.contains('critical-bar'),group:bar.classList.contains('critical-group'),fill:css(bar).backgroundColor,done:css(q('b',bar)).backgroundColor,x:parseFloat(bar.style.left),w:parseFloat(bar.style.width),kind:bar.classList.contains('milestone')?'milestone':bar.classList.contains('phase')?'phase':'task',p:parseFloat(q('b',bar).style.width)/100};
     if(base)row.base={x:parseFloat(base.style.left),w:parseFloat(base.style.width)};
@@ -145,6 +151,10 @@ function page(data,rows,scale,pageInfo,selectable){
   drawRowRule(y);
   for(const row of rows){
     ctx.fillStyle=row.summary?'#f4f7fb':'#ffffff';ctx.fillRect(pad,y,contentWidth,row.h);
+    if(row.stripe){
+      ctx.fillStyle=row.tint;ctx.fillRect(pad,y,left,row.h);
+      ctx.fillStyle=row.stripe;ctx.fillRect(pad,y,3,row.h);
+    }
     fields.forEach((f,i)=>{const ind=f.label==='Task'?row.indent:0;paintCell(ctx,row.values[i],pad+f.x+ind,y,f.w-ind,row.taskHeight,row.summary?600:400);});
     for(const c of col){if(c.off){ctx.fillStyle='#41537309';ctx.fillRect(x0+c.x,y,c.w,row.h);}
       ctx.fillStyle='#4153731a';ctx.fillRect(x0+c.x,y,1,row.h);}
@@ -188,23 +198,25 @@ function page(data,rows,scale,pageInfo,selectable){
     const x=x0+Math.max(19,Math.min(cw-19,data.todayX));
     ctx.fillStyle='#2874ce';ctx.fillRect(x-17,header,34,13);text(ctx,'Today',x-14,header+10,10,650,'#fff');
   }
-  legend(ctx,y+27,!!data.curve,data.hasBase);return canvas;
+  if(cw)legend(ctx,y+27,!!data.curve,data.hasBase);
+  return canvas;
 }
 function download(blob,filename){
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 const fileName=title=>title.replace(/[<>:"/\\|?*]/g,'-').trim()||'Project Schedule';
-export async function exportChart(){
+export async function exportChart(mode){
   await document.fonts.ready;
   const {readExportGrid}=await import(/* webpackIgnore: true */ '/app.mjs');
-  const data=await readExportGrid(chartLayout);
+  const data=await readExportGrid(chartLayout,{mode});
   const total=data.items.reduce((h,r)=>h+r.h,header+footer);
   const scale=Math.min(2,16000/data.width,16000/total,Math.sqrt(24e6/(data.width*total)));
   if(scale<0.5)throw new Error('แผนยาวเกินความละเอียดของ PNG กรุณาเลือก PDF หรือกรองงานก่อนส่งออก');
-  const c=page(data,data.items,scale,'Gantt');
+  const label={gantt:'Split',list:'Grid',timeline:'Timeline'}[mode];
+  const c=page(data,data.items,scale,label);
   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('สร้างภาพไม่ได้ กรุณาลองส่งออก PDF');
-  download(blob,fileName(data.title)+'.png');
+  download(blob,fileName(data.title)+' - '+label+'.png');
 }
 function addSearchableText(pdf,entries,ratio){
   for(const {text,x,y,size,width} of entries){
