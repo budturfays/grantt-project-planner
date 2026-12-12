@@ -234,12 +234,17 @@
   .workspace.focused{inset:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   body:has(.workspace.focused){overflow:hidden}
   .workspace .commandbar{margin-right:44px}
+  .workspace .commandbar .views{width:auto;flex:0 0 auto}
+  .workspace .commandbar [data-act=phase]{
+    order:-2;width:36px;min-width:36px;justify-content:center;padding:0;gap:0;font-size:0;
+  }
+  .workspace .commandbar [data-act=phase] svg{width:18px;height:18px}
   .workspace .focus-toggle,.workspace.focused .mobile-focus .expand,
   .workspace:not(.focused) .mobile-focus .shrink{display:none}
   .workspace .mobile-focus{
     display:grid;place-items:center;position:absolute;right:0;top:0;
-    width:44px;height:44px;background:white;color:#225aa8;
-    border:0;border-left:1px solid var(--line);cursor:pointer;
+    width:44px;height:44px;background:transparent;color:#225aa8;
+    border:0;box-shadow:none;cursor:pointer;
   }
   .workspace.focused .mobile-focus{top:env(safe-area-inset-top);right:env(safe-area-inset-right)}
   .workspace.focused .commandbar{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}

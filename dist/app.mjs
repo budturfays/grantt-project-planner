@@ -206,7 +206,9 @@ function setScheduleFocus(on){
   mobileFocus.title=on?'Exit full screen':'Full screen';
   mobileFocus.setAttribute('aria-label',mobileFocus.title);
 }
-setScheduleFocus(false);
+phaseButton.setAttribute('aria-label','Add Phase');
+phaseButton.title='Add Phase';
+setScheduleFocus(compactView.matches);
 const preferredView=()=>compactView.matches?'timeline':'gantt';
 let model=sample(),archive=null,plan,origin=model.start,span=21,view=compactView.matches?'list':'gantt',arrows=true,query='',selected=model.tasks[1]?.id;
 let criticalOn=false,barLabels=true,critical;
