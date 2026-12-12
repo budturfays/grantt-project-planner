@@ -193,7 +193,7 @@ function sample() {
 
 const compactView=matchMedia('(max-width:640px), (pointer:coarse) and (max-height:500px)');
 const preferredView=()=>compactView.matches?'timeline':'gantt';
-let model=sample(),archive=null,plan,origin=model.start,span=21,view=preferredView(),arrows=true,query='',selected=model.tasks[1]?.id;
+let model=sample(),archive=null,plan,origin=model.start,span=21,view=compactView.matches?'list':'gantt',arrows=true,query='',selected=model.tasks[1]?.id;
 let criticalOn=false,barLabels=true,critical;
 try{criticalOn=localStorage.getItem('schedule.criticalPath')==='on';barLabels=localStorage.getItem('schedule.barLabels')!=='off';}catch{}
 const labelMeasure=document.createElement('canvas').getContext('2d');
@@ -226,8 +226,20 @@ const revisions=mountRevisions({getModel:()=>model,getPlan:()=>plan,save:()=>per
 const scenario=mountScenario({read:()=>({model,plan}),fmt,notify:toast,onChange:()=>render(),apply:(tasks,count)=>{
   model.tasks=tasks;render();persist();toast('นำ What-if ไปใช้ '+count+' รายการ',false,true);
 }});
-let density='standard',traceId=null,trace=null;
-try{density=localStorage.getItem('schedule.rowDensity')||density;}catch{}
+const densityKey=()=>compactView.matches?'schedule.mobileRowDensity':'schedule.rowDensity';
+function preferredDensity(){
+  const fallback=compactView.matches?'compact':'standard';
+  try{return localStorage.getItem(densityKey())||fallback;}catch{return fallback;}
+}
+let density=preferredDensity(),traceId=null,trace=null;
+compactView.addEventListener('change',()=>{
+  density=preferredDensity();
+  render();
+});
+const mobileActions=document.createElement('div');
+mobileActions.className='mobile-row-actions';
+mobileActions.innerHTML='<button type="button" data-act="task">+ Task</button><button type="button" data-act="subtask">+ Subtask</button>';
+board.parentElement.after(mobileActions);
 const templates=mountTemplates({now:NOW,apply:(next,start)=>replaceSchedule(next,start)});
 const views=mountSavedViews({read:()=>({
   view,density,boardFilter,query,scale,span,zoom,origin,fitted,dateSort,collapsed:[...collapsed],
@@ -235,7 +247,7 @@ const views=mountSavedViews({read:()=>({
 }),apply:applySavedView});
 function applySavedView(settings){
   if(['compact','standard','comfortable'].includes(settings.density)){
-    density=settings.density;try{localStorage.setItem('schedule.rowDensity',density);}catch{}
+    density=settings.density;try{localStorage.setItem(densityKey(),density);}catch{}
   }
   if(['gantt','list','timeline'].includes(settings.view)){
     view=settings.view;
@@ -759,6 +771,8 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
 }
 function updateHierarchyControls(){
   const active=plan.index.get(selected),position=model.tasks.findIndex(task=>task.id===selected);
+  mobileActions.hidden=!active||!rowElement(selected);
+  mobileActions.lastElementChild.disabled=!active||active.level>=MAX_LEVEL;
   action('outdent').disabled=!active?.parent;
   action('indent').disabled=!active||position<1||!model.tasks.slice(0,position).some(t=>t.parent===active.task.parent)||
     model.tasks.slice(position,subtreeEnd(model.tasks,position)).some(t=>plan.index.get(t.id).level===MAX_LEVEL);
@@ -799,12 +813,12 @@ function render(focus=null) {
     node.classList.toggle('active',active);node.setAttribute('aria-pressed',active);
   }
   action('arrows').setAttribute('aria-pressed',arrows);
-  updateHierarchyControls();updateOutlineControls();
+  updateOutlineControls();
   visibleFields=columns.fields(view==='timeline'?'gantt':view);
   const table=sheetMarkup(rows);
   const scrollX=board.scrollLeft,scrollY=board.scrollTop;
   const previousOverflow=tableOverflow;
-  const natural=columns.size(plan.rows,view==='timeline'?'gantt':view,grid,board,r=>depText(r.task.deps,plan.index));
+  const natural=columns.size(plan.rows,view==='timeline'?'gantt':view,grid,board,r=>depText(r.task.deps,plan.index),compactView.matches&&density==='compact');
   const leftWidth=splitWidth(natural,view);
   grid.style.setProperty('--natural',natural+'px');
   if(view!=='list'){
@@ -819,6 +833,7 @@ function render(focus=null) {
   }
   board.classList.toggle('unpin',view==='list');
   grid.innerHTML=table;
+  updateHierarchyControls();
   const sheet=grid.querySelector('.sheet-body');
   tableOverflow=view==='gantt'?Math.max(0,sheet.scrollWidth-sheet.clientWidth):0;
   grid.style.setProperty('--table-overflow',tableOverflow+'px');
@@ -1513,7 +1528,7 @@ function setZoom(next,keepCenter=true){
   }
 }
 $('#chart-zoom').oninput=e=>setZoom(Number(e.target.value));
-mountGridEditor({grid,read:field=>field==='work'?(scenario.projection()??plan):plan,selectRow:id=>{
+mountGridEditor({grid,compactMobile:()=>compactView.matches&&density==='compact',read:field=>field==='work'?(scenario.projection()??plan):plan,selectRow:id=>{
   if(selected===id)return;
   const old=rowElement(selected),next=rowElement(id);
   old?.classList.remove('selected');next?.classList.add('selected');

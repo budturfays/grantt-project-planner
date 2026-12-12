@@ -42,7 +42,7 @@ export function mountColumns({button,dialog,render,getView}){
     if(preset){preferences[view]=view==='list'?preset:preset.filter(key=>key!=='milestone');save();ev.target.value='';}
   };
   dialog.querySelector('[data-reset]').onclick=()=>{delete preferences[getView()];save();};
-  function size(rows,view,grid,board,depValue){
+  function size(rows,view,grid,board,depValue,compactMobile=false){
     const visible=fields(view), widths=new Map(visible.map(([id,,min])=>[id,min]));
     const widest=(fn)=>rows.reduce((max,r)=>Math.max(max,fn(r)),0);
     if(widths.has('wbs'))widths.set('wbs',Math.max(42,widest(r=>pixels(r.wbs)+14)));
@@ -52,6 +52,14 @@ export function mountColumns({button,dialog,render,getView}){
     const target=widest(r=>pixels(r.task.name)+Math.min(60,(r.level-1)*12)+61+(r.issues.length?20:0));
     const max=view==='list'?620:Math.max(136,Math.floor(board.clientWidth*(innerWidth<600?.57:.64))-fixed);
     widths.set('task',Math.min(max,Math.max(140,target)));
+    if(compactMobile){
+      const compactWidths={wbs:Math.max(36,widest(r=>pixels(r.wbs)+9)),start:54,end:54,progress:54,
+        duration:68,work:74,dep:90,lead:100,priority:56,milestone:70};
+      for(const [key,value] of Object.entries(compactWidths))if(widths.has(key))widths.set(key,value);
+      const dates=(widths.get('start')??0)+(widths.get('end')??0);
+      const available=board.clientWidth-(widths.get('wbs')??0)-dates-2;
+      widths.set('task',Math.max(140,Math.min(available,Math.max(194,target))));
+    }
     const spec=[...widths.values()],width=spec.reduce((a,b)=>a+b,0);
     grid.style.setProperty('--fields',spec.map(n=>n+'px').join(' '));
     grid.style.setProperty('--list-fields',spec.map(n=>n+'px').join(' '));

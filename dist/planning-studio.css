@@ -195,3 +195,35 @@
 @media(max-width:620px) {
   :is(.planning-dialog,.revision-dialog,#analysis-dialog,#columns-dialog,#activity-dialog,#task-dialog,#schedule-menu,.ant-modal) select {font-size:16px}
 }
+
+.mobile-row-actions{display:none}
+@media (max-width:640px), (pointer:coarse) and (max-height:500px) {
+  .workspace[data-density=compact]{--row:30px}
+  .workspace[data-density=compact] #board[data-view=list]{--head:32px}
+  .workspace[data-density=compact] #board :is(.sheet-head,.sheet-row,.wbs,.date,.progress,.extra){
+    font-size:12px;line-height:1.25;
+  }
+  .workspace[data-density=compact] #board .sheet-head>span:not(.center),
+  .workspace[data-density=compact] #board .wbs{padding-left:6px}
+  .workspace[data-density=compact] #board .sheet-row .task-name{
+    padding-block:0;gap:2px;padding-left:min(var(--indent),32px);height:29px;cursor:pointer;
+  }
+  .workspace[data-density=compact] #board :is(.txt,.extra){
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+  }
+  .workspace[data-density=compact] #board :is(.row-add-actions,.row-edit){display:none}
+  .workspace[data-density=compact] #grid .sheet-row{--wbs-rows:1}
+  .workspace[data-density=compact] #grid .sheet-row:has(.sheet-note-lane){--wbs-rows:2}
+  .workspace[data-density=compact] #board .row-mark{width:25px;height:29px}
+  .workspace[data-density=compact] #board .quick-percent{min-height:26px;font-size:12px}
+  .workspace[data-density=compact] #board .cell-input{font-size:16px;height:28px;padding:1px}
+  .workspace[data-density=compact] #board [data-field]:has(.cell-input){padding:0}
+  .workspace[data-density=compact] .board-frame:has(#board:not([data-view=timeline])) + .mobile-row-actions:not([hidden]){
+    display:flex;gap:6px;padding:2px 6px;border-top:1px solid var(--line);background:white;
+  }
+  .mobile-row-actions button{
+    background:transparent;border:0;color:#215ebc;font:600 13px "Segoe UI",sans-serif;
+    min-height:34px;padding:0 10px;
+  }
+  .mobile-row-actions button:disabled{opacity:.45}
+}

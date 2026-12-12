@@ -2,7 +2,7 @@ import {day,iso,depText,parseDeps,durationForWorkDays} from './schedule.mjs';
 import {priorities} from './task-tracking.mjs';
 import {bindPredecessorPicker} from './predecessor-picker.mjs';
 const captions={task:'Task',start:'Start',end:'End',duration:'Cal. Days',work:'Work Days',progress:'% Done',dep:'Predecessor',lead:'Lead',priority:'Priority',owners:'Assignees'};
-export function mountGridEditor({grid,read,commit,notify,selectRow}){
+export function mountGridEditor({grid,read,commit,notify,selectRow,compactMobile}){
   let edit=null;
   grid.addEventListener('focusin',e=>{const row=e.target.closest('[data-row]');if(row)selectRow(row.dataset.row);});
   function move(cell,dx,dy){
@@ -81,6 +81,8 @@ export function mountGridEditor({grid,read,commit,notify,selectRow}){
     e.stopPropagation();
     if(cell.hasAttribute('data-grid-work'))begin(cell);
     else if(cell.hasAttribute('data-grid-date'))begin(cell,null,true);
+    else if(compactMobile()&&cell.dataset.field==='task')cell.querySelector('.row-edit')?.click();
+    else if(compactMobile()&&captions[cell.dataset.field])begin(cell);
     else cell.focus({preventScroll:true});
   },true);
   grid.addEventListener('change',e=>{
