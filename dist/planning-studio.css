@@ -249,7 +249,8 @@
     content:"";position:absolute;inset:-5px;border-radius:6px;
   }
   #floating-zoom .zoom-toggle[aria-expanded=true]{margin-left:4px;color:#526581}
-  #floating-zoom button.fit-chart{width:34px;min-width:0;font-size:0}
+  #floating-zoom button.fit-chart{display:flex;justify-content:center;width:34px;min-width:0;font-size:0}
+  #floating-zoom button:is([data-act=zoom-out],[data-act=zoom-in]){padding-bottom:2px}
   #floating-zoom .fit-chart::before{
     content:"";width:18px;height:18px;background:currentColor;
     mask:var(--fit-icon) center/contain no-repeat;
