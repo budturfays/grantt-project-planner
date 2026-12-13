@@ -229,6 +229,8 @@
 }
 
 .mobile-focus{display:none}
+#floating-zoom button{border-radius:0}
+#floating-zoom .zoom-toggle + button{border-left:0}
 #floating-zoom .zoom-toggle{display:none}
 @media (max-width:640px), (pointer:coarse) and (max-height:500px) {
   #floating-zoom{
