@@ -229,6 +229,17 @@
 }
 
 .mobile-focus{display:none}
+#floating-zoom .zoom-toggle{display:none}
+@media (max-width:640px), (pointer:coarse) and (max-height:500px) {
+  #floating-zoom{max-width:calc(100% - 20px);right:10px}
+  #floating-zoom .zoom-toggle{display:grid;place-items:center;order:1;min-width:44px;min-height:44px;color:#1765cc}
+  #floating-zoom .zoom-toggle[aria-expanded=false] ~ button,
+  #floating-zoom .zoom-toggle[aria-expanded=false] svg>path,
+  #floating-zoom .zoom-toggle[aria-expanded=true] svg>g{display:none}
+  #floating-zoom .zoom-toggle[aria-expanded=true]{border-left:1px solid var(--line)}
+  #floating-zoom .zoom-toggle + button{border-left:0}
+  #floating-zoom button.fit-chart{min-width:0;padding-inline:4px}
+}
 @media (max-width:640px), (pointer:coarse) and (max-height:500px) {
   .workspace:not(.focused){position:relative}
   .workspace.focused{inset:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
