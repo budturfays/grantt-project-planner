@@ -226,6 +226,30 @@
     min-height:34px;padding:0 10px;
   }
   .mobile-row-actions button:disabled{opacity:.45}
+  #planning-strip:not(:has(> :not([hidden]))){display:none}
+  .workspace .mobile-toolbar{
+    display:flex;align-items:center;gap:4px;flex:none;padding:4px 8px;background:white;
+    border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none;
+  }
+  .workspace[data-density=compact]:has(#board:not([data-view=timeline])) .mobile-toolbar .mobile-row-actions:not([hidden]){
+    display:flex;flex:none;
+  }
+  .mobile-toolbar .mobile-row-actions button{min-height:30px;padding:0 6px;font-size:12px;white-space:nowrap}
+  .mobile-toolbar .planning-buttons{
+    display:flex;flex:none;margin-inline-start:auto;border:1px solid #ccd8e8;border-radius:6px;overflow:hidden;
+  }
+  .mobile-toolbar .planning-buttons .button{
+    min-height:28px;height:28px;padding:0 9px;font-size:12px;font-weight:600;
+    border:0;border-radius:0;box-shadow:none;white-space:nowrap;
+  }
+  .mobile-toolbar .planning-buttons .button+.button{border-left:1px solid #d9e2ef}
+  .mobile-toolbar .planning-buttons .button[aria-pressed=true]{background:#e8f1ff;color:#164d91}
+}
+.mobile-toolbar{display:none}
+@media(max-width:360px){
+  .workspace .mobile-toolbar{padding-inline:4px}
+  .mobile-toolbar .mobile-row-actions button{padding-inline:4px}
+  .mobile-toolbar .planning-buttons .button{padding-inline:6px}
 }
 
 .mobile-focus{display:none}
