@@ -245,6 +245,8 @@
   #floating-zoom .zoom-toggle[aria-expanded=false] ~ button,
   #floating-zoom .zoom-toggle[aria-expanded=false] svg>path,
   #floating-zoom .zoom-toggle[aria-expanded=true] svg>g{display:none}
+  #floating-zoom:has(.zoom-toggle[aria-expanded=false]){border-radius:7px}
+  #floating-zoom .zoom-toggle[aria-expanded=false]{border-radius:6px}
   #floating-zoom .zoom-toggle[aria-expanded=false]::after{
     content:"";position:absolute;inset:-5px;border-radius:50%;
   }
