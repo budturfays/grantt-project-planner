@@ -200,6 +200,44 @@ mobileFocus.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="non
   '<path class="expand" d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/>'+
   '<path class="shrink" d="M4 9h5V4M20 9h-5V4M9 20v-5H4M15 20v-5h5"/></svg>';
 workspace.append(mobileFocus);
+function mountMobileZoom(group){
+  const toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.className='zoom-toggle';
+  toggle.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'+
+    '<g><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></g><path d="M6 6l12 12M6 18L18 6"/></svg>';
+  group.prepend(toggle);
+  let timer;
+  function expand(open){
+    clearTimeout(timer);
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.title=open?'Hide zoom controls':'Show zoom controls';
+    toggle.setAttribute('aria-label',toggle.title);
+    if(open)timer=setTimeout(()=>{
+      if(!group.matches(':has(:focus-visible)'))expand(false);
+    },4000);
+  }
+  const close=()=>expand(false);
+  close();
+  toggle.addEventListener('click',()=>expand(toggle.getAttribute('aria-expanded')!=='true'));
+  group.addEventListener('click',event=>{
+    if(compactView.matches&&event.target.closest('[data-act]'))expand(true);
+  });
+  group.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){
+      event.stopPropagation();
+      close();
+      toggle.focus();
+    }
+  });
+  function dismiss(event){
+    if(toggle.getAttribute('aria-expanded')==='true'&&!group.contains(event.target))close();
+  }
+  document.addEventListener('pointerdown',dismiss,true);
+  document.addEventListener('focusin',dismiss);
+  compactView.addEventListener('change',close);
+}
+mountMobileZoom($('#floating-zoom'));
 function setScheduleFocus(on){
   workspace.classList.toggle('focused',on);
   workspace.querySelector('.focus-toggle').setAttribute('aria-pressed',String(on));
