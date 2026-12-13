@@ -294,7 +294,18 @@ compactView.addEventListener('change',()=>{
 const mobileActions=document.createElement('div');
 mobileActions.className='mobile-row-actions';
 mobileActions.innerHTML='<button type="button" data-act="task">+ Task</button><button type="button" data-act="subtask">+ Subtask</button>';
-board.parentElement.after(mobileActions);
+const mobileToolbar=document.createElement('div');
+mobileToolbar.className='mobile-toolbar';
+mobileToolbar.append(mobileActions);
+board.parentElement.after(mobileToolbar);
+const planningStrip=$('#planning-strip');
+const planningButtons=planningStrip.querySelector('.planning-buttons');
+function positionPlanningButtons(){
+  if(compactView.matches)mobileToolbar.append(planningButtons);
+  else planningStrip.prepend(planningButtons);
+}
+positionPlanningButtons();
+compactView.addEventListener('change',positionPlanningButtons);
 const templates=mountTemplates({now:NOW,apply:(next,start)=>replaceSchedule(next,start)});
 const views=mountSavedViews({read:()=>({
   view,density,boardFilter,query,scale,span,zoom,origin,fitted,dateSort,collapsed:[...collapsed],
