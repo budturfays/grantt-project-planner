@@ -10,6 +10,7 @@ const other='Unassigned';
 export function laborSummary(model,plan,from,to){
   const groups=new Map();
   const working=plan.calendar.work(from,to);
+  const calendars=new Map();
   const resource=name=>{
     if(!groups.has(name)){
       const person=model.resources?.[name];
@@ -21,9 +22,13 @@ export function laborSummary(model,plan,from,to){
   for(const row of plan.rows){
     if(row.summary)continue;
     const owners=teamOf(row.task);
-    owners.forEach(resource);
+    for(const name of owners){
+      resource(name);
+      if(!calendars.has(name))calendars.set(name,new Set());
+      calendars.get(name).add(row.calendar??plan.calendar);
+    }
     if(!row.work||row.end<from||row.start>to||!row.task.estimatedHours)continue;
-    const portion=plan.calendar.work(Math.max(from,row.start),Math.min(to,row.end))/row.work;
+    const portion=(row.calendar??plan.calendar).work(Math.max(from,row.start),Math.min(to,row.end))/row.work;
     const assigned=owners.length?owners:[other];
     const hours=row.task.estimatedHours*portion/assigned.length;
     if(hours>0)for(const name of assigned){
@@ -31,6 +36,14 @@ export function laborSummary(model,plan,from,to){
       group.allocated+=hours;
       group.tasks.push({id:row.task.id, name:row.wbs+' '+row.task.name,hours});
     }
+  }
+  for(const [name,set] of calendars){
+    const list=[...set];
+    if(list.length===1&&list[0]===plan.calendar)continue;
+    let days=0;
+    if(list.length===1)days=list[0].work(from,to);
+    else for(let d=from;d<=to;d++)if(list.some(c=>!c.isOff(d)))days++;
+    resource(name).capacity=days*(model.resources?.[name]?.hoursPerDay??8);
   }
   const logs=(model.timeLogs??[]).filter(log=>log.date>=from&&log.date<=to);
   for(const log of logs){

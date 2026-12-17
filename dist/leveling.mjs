@@ -15,7 +15,7 @@ function workload(plan,model,start){
     if(!team.length)continue;
     const hours=r.task.estimatedHours/r.work/team.length;
     for(let d=Math.max(start,r.start);d<=Math.min(start+13,r.end);d++){
-      if(plan.calendar.isOff(d))continue;
+      if(r.calendar.isOff(d))continue;
       const daily=days[d-start];
       for(const name of team){
         if(!daily.has(name))daily.set(name,{name,capacity:model.resources?.[name]?.hoursPerDay??8,hours:0,rows:[]});
@@ -70,8 +70,8 @@ export function levelPlan(model,today,{keepFinish=true,clear=false}={}){
       for(const r of [...candidates].sort((a,b)=>rank(b)-rank(a)||b.start-a.start)){
         const team=owners(r.task);
         for(let d=r.start+1;d+(r.end-r.start)<today+14;d++){
-          if(plan.calendar.isOff(d))continue;
-          const work=plan.calendar.work(d,d+r.end-r.start);
+          if(r.calendar.isOff(d))continue;
+          const work=r.calendar.work(d,d+r.end-r.start);
           if(team.some(n=>r.task.estimatedHours/work/team.length>(model.resources?.[n]?.hoursPerDay??8)+1e-6))continue;
           if(++trials>350)break outer;
           const next=tasks.map(t=>t.id===r.task.id?{...t,levelStart:d}:t);

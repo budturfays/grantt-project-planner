@@ -26,7 +26,7 @@ export function reviewPlan(model,plan,path,today){
       hours+=h;
       if(r.progress==null)missingProgress++;
       earned+=h*(r.progress??0);
-      planned+=h*plan.calendar.work(r.start,Math.min(r.end,today))/r.work;
+      planned+=h*r.calendar.work(r.start,Math.min(r.end,today))/r.work;
     }
   }
   const days=Array.from({length:14},(_,i)=>{

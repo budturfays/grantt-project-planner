@@ -4,7 +4,10 @@ export function criticalPath(rows,calendar){
   const scheduled=rows.filter(row=>!row.summary&&!row.cycle&&Number.isFinite(row.end));
   if(!scheduled.length)return {tasks,summaries,links,float};
   const finish=Math.max(...scheduled.map(row=>row.end));
-  const latest=new Map(scheduled.map(row=>[row,finish-(row.end-row.start)]));
+  function allowed(row,date){
+    return row.customCalendar&&row.task.mode==='Auto'&&row.calendar.isOff(date)?row.calendar.shift(date,-1):date;
+  }
+  const latest=new Map(scheduled.map(row=>[row,allowed(row,Math.min(finish,row.task.finishLimit??finish)-(row.end-row.start))]));
   const outgoing=new Map(scheduled.map(row=>[row,0])),incoming=new Map(scheduled.map(row=>[row,[]]));
   function anchors(row,fromStart){
     if(!row.summary)return latest.has(row)?[row]:[];
@@ -25,30 +28,39 @@ export function criticalPath(rows,calendar){
   while(ready.length){
     const target=ready.pop(),bound=latest.get(target);
     for(const {edge,source} of incoming.get(target)){
-      let low=source.start,high=latest.get(source);
+      let high=latest.get(source),low=Math.min(source.start,high);
+      const cal=target.calendar??calendar;
+      const fits=start=>{
+        const required=linkedStart(edge,{start,end:source.end+start-source.start},target.duration,cal);
+        return required!=null&&required<=bound;
+      };
+      if(bound<target.start){
+        let step=1;
+        while(!fits(low)&&step<=1048576){low-=step;step*=2;}
+      }
       while(low<high){
-        const trial=Math.ceil((low+high)/2),delta=trial-source.start;
-        const required=linkedStart(edge,{start:trial,end:source.end+delta},target.duration,calendar);
-        if(required!=null&&required<=bound)low=trial;
+        const trial=Math.ceil((low+high)/2);
+        if(fits(trial))low=trial;
         else high=trial-1;
       }
-      latest.set(source,low);
+      latest.set(source,allowed(source,low));
       outgoing.set(source,outgoing.get(source)-1);
       if(!outgoing.get(source))ready.push(source);
     }
   }
   for(const row of scheduled){
     const slack=latest.get(row)-row.start;
-    const workingSlack=calendar?calendar.work(row.start+1,row.start+slack):slack;
+    const cal=row.calendar??calendar;
+    const workingSlack=!cal?slack:slack<0?-cal.work(row.start+slack+1,row.start):cal.work(row.start+1,row.start+slack);
     float.set(row.task.id,{days:slack,work:workingSlack});
-    if(slack!==0&&!(calendar?.hasWorkingDays&&workingSlack===0))continue;
+    if(slack>0&&!(cal?.hasWorkingDays&&workingSlack===0))continue;
     tasks.add(row.task.id);
     for(let parent=row.parent;parent;parent=parent.parent)summaries.add(parent.task.id);
   }
   for(const row of scheduled){
     if(!tasks.has(row.task.id))continue;
     for(const {edge,source} of incoming.get(row)){
-      const required=edge.constraint??linkedStart(edge,edge.source,row.duration,calendar);
+      const required=edge.constraint??linkedStart(edge,edge.source,row.duration,row.calendar??calendar);
       if(required===row.start&&tasks.has(source.task.id))links.add(edge);
     }
   }

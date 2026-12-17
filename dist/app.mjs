@@ -13,6 +13,7 @@ import {openVariance,planningDialog} from './planning-dialog.mjs';
 import {mountScenario} from './scenario.mjs';
 import {mountLaborReport} from './labor-report.mjs';
 import {openControls} from './project-controls.mjs';
+import {editCalendars} from './task-calendars.mjs';
 import {mountColumns} from './column-picker.mjs';
 import {overlaySVG,bindOverlay} from './schedule-overlay.mjs';
 import {mountRevisions,upgradeRevisions} from './revisions.mjs';
@@ -33,6 +34,10 @@ controlsButton.className='layer-control';
 controlsButton.dataset.act='project-controls';
 controlsButton.setAttribute('aria-haspopup','dialog');
 controlsButton.textContent='Project Controls';
+const taskCalendarButton=controlsButton.cloneNode(false);
+taskCalendarButton.dataset.act='task-calendars';
+taskCalendarButton.textContent='Task calendars & limits';
+optionsMenu.querySelector('[data-act=labor]').before(taskCalendarButton);
 optionsMenu.querySelector('[data-act=labor]').before(controlsButton);
 function placeOptions(){
   if(!optionsMenu.matches(':popover-open'))return;
@@ -1162,6 +1167,13 @@ async function showTask(task,newPosition=null,comments=false) {
     '<input id="inspector-progress" type="range" min="0" max="100" aria-label="Task progress">'+progress+'<span aria-hidden="true">%</span><output id="inspector-percent" hidden></output>')+
     '<span id="inspector-status"></span></div><div class="inspector-people">'+priority+'<div id="inspector-owners"></div></div></section>'+
     '<section class="inspector-section"><h3>Schedule</h3><div id="formula" class="formula"></div>'+
+    (row.summary||!(task.calendarId||task.startFloor!=null||task.finishLimit!=null||task.levelStart!=null)?'':
+      '<p class="planning-caption">'+[
+        esc(model.calendars?.find(c=>c.id===task.calendarId)?.name??'Project calendar'),
+        task.startFloor!=null?'Earliest start '+iso(task.startFloor):'',
+        task.finishLimit!=null?'Finish by '+iso(task.finishLimit):'',
+        task.levelStart!=null?'Leveled start '+iso(task.levelStart):''
+      ].filter(Boolean).join(' · ')+'</p>')+
     '<details class="inspector-edit"'+(pending?' open':'')+'><summary>Edit schedule and assignment</summary>'+
     (row.summary?'':predecessor+'<div class="twocol">'+mode+start+'</div><div class="twocol">'+days+estimate+'</div>')+
     '<div class="twocol">'+lead+owners+'</div></details><div id="warnings"></div><p id="task-impact" role="status" hidden></p></section>'+
@@ -1523,6 +1535,14 @@ document.addEventListener('click',event=>{
     case 'import':if(!samplePreview&&loaded&&!busy&&!team?.active()) file.click();break;
     case 'export':download();break;
     case 'calendar':showCalendar();break;
+    case 'task-calendars':
+      if(scenario.active()){toast('Apply or discard What-if first.',true);break;}
+      editCalendars(model,selected,(source,signature,tasks,calendars)=>{
+        if(model!==source||scenario.active()||busy||JSON.stringify(model)!==signature)return false;
+        Object.assign(model,{tasks,calendars});render();persist();toast('Task calendars updated',false,true);
+        return true;
+      });
+      break;
     case 'view':view=target.dataset.value;board.scrollLeft=0;render();break;
     case 'zoom-in':setZoom(zoom+10);break;
     case 'zoom-out':setZoom(zoom-10);break;

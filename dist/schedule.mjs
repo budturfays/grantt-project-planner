@@ -93,13 +93,20 @@ export function linkedStart(link,source,targetDuration,calendar){
 }
 export function calculate(model) {
   const tree=outline(model.tasks),calendar=projectCalendar(model);
-  const {isOff,work}=calendar;
+  const defaultCalendar=calendar;
+  const {isOff}=calendar;
+  const calendars=new Map((model.calendars??[]).map(c=>[c.id,projectCalendar({
+    weekend:c.weekend,holidays:[...(c.inherit===false?[]:model.holidays),...c.dates.map(date=>({date}))]
+  })]));
   const trail=new Set();
   const calc=row=>{
     if(row.done) return row;
     if(trail.has(row)) {row.cycle=true;return row;}
     trail.add(row);
     const {task,children}=row;
+    const custom=calendars.get(task.calendarId);
+    const calendar=row.calendar=custom??defaultCalendar;
+    row.customCalendar=!!custom;
     Object.assign(row,{summary:task.phase||children.length>0,issues:[],edges:[],start:null,end:null,duration:null,progress:null});
     if(row.summary) {
       const dates=children.map(calc);
@@ -136,15 +143,27 @@ export function calculate(model) {
       if(task.mode==='Auto'&&row.start!=null&&Number.isInteger(task.levelStart)){
         row.start=Math.max(row.start,task.levelStart);
       }
-      if(row.start!=null&&row.duration!=null) row.end=row.start+Math.max(1,row.duration)-1;
+      if(task.calendarId&&!custom)row.issues.push('Assigned calendar missing. Using project calendar.');
+      if(row.start!=null){
+        if(task.mode==='Auto'){
+          if(Number.isInteger(task.startFloor))row.start=Math.max(row.start,task.startFloor);
+          if(custom&&calendar.isOff(row.start))row.start=calendar.shift(row.start,1);
+        }else{
+          if(Number.isInteger(task.startFloor)&&row.start<task.startFloor)row.issues.push('Manual start before '+iso(task.startFloor));
+          if(custom&&calendar.isOff(row.start))row.issues.push('Manual start on a non-working day');
+        }
+      }
+      if(row.start!=null&&row.duration!=null)row.end=row.start+Math.max(1,row.duration)-1;
+      if(row.end!=null&&Number.isInteger(task.finishLimit)&&row.end>task.finishLimit)
+        row.issues.push('Finish exceeds '+iso(task.finishLimit)+' by '+(row.end-task.finishLimit)+' calendar day'+(row.end-task.finishLimit===1?'':'s'));
     }
     if(row.cycle) row.issues.push('พบการอ้างอิงวนซ้ำ');
-    row.work=work(row.start,row.end);row.done=true;trail.delete(row);return row;
+    row.work=calendar.work(row.start,row.end);row.done=true;trail.delete(row);return row;
   };
   tree.rows.forEach(calc);
   for(const row of tree.rows) if(!row.summary&&row.task.mode==='Manual') for(const edge of row.edges) {
     if(edge.invalid) continue;
-    edge.constraint=linkedStart(edge,edge.source,row.duration,calendar);
+    edge.constraint=linkedStart(edge,edge.source,row.duration,row.calendar);
     if(edge.constraint==null||row.start!=null&&row.start<edge.constraint) {
       edge.invalid=true;
       row.issues.push(edge.constraint==null?'WBS '+edge.source.wbs+' ยังไม่มีวันที่อ้างอิงหรือวันทำงาน':'Manual Start เร็วกว่ากำหนดจาก WBS '+edge.source.wbs);
@@ -155,16 +174,18 @@ export function calculate(model) {
 export function durationForWorkDays(row,calendar,wanted) {
   if(row.summary||row.start==null||row.duration===0||!Number.isInteger(wanted)||wanted<0||wanted>36500)return null;
 
+  calendar=row.calendar??calendar;
   let startBound=row.start,finishBound=-Infinity;
   const finishLinks=row.edges.filter(edge=>edge.type?.endsWith('F')&&!edge.invalid);
   if(row.task.mode!=='Manual'&&finishLinks.length){
     // Auto scheduling can move the start when a link constrains the finish.
     const offset=Math.max(1,row.duration??1)-1;
     finishBound=Math.max(...finishLinks.map(edge=>edge.constraint+offset));
-    startBound=Math.max(-Infinity,...row.edges.filter(edge=>!edge.invalid&&!edge.type?.endsWith('F')).map(edge=>edge.constraint));
+    startBound=Math.max(row.task.startFloor??-Infinity,row.task.levelStart??-Infinity,...row.edges.filter(edge=>!edge.invalid&&!edge.type?.endsWith('F')).map(edge=>edge.constraint));
   }
   const dates=duration=>{
-    const start=Math.max(startBound,finishBound-duration+1);
+    let start=Math.max(startBound,finishBound-duration+1);
+    if(row.customCalendar&&calendar.isOff(start))start=calendar.shift(start,1);
     return [start,start+duration-1];
   };
   // Each extra calendar day extends the interval at one end, so work days never decrease.
