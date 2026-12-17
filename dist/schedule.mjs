@@ -133,6 +133,9 @@ export function calculate(model) {
         start=Math.max(start??-Infinity,edge.constraint);
       }
       row.start=task.mode==='Manual'?task.manual:!task.deps.length?model.start:row.issues.length||row.cycle?null:start;
+      if(task.mode==='Auto'&&row.start!=null&&Number.isInteger(task.levelStart)){
+        row.start=Math.max(row.start,task.levelStart);
+      }
       if(row.start!=null&&row.duration!=null) row.end=row.start+Math.max(1,row.duration)-1;
     }
     if(row.cycle) row.issues.push('พบการอ้างอิงวนซ้ำ');

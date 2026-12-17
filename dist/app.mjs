@@ -1469,7 +1469,15 @@ document.addEventListener('click',event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
-    case 'project-controls':openControls(model,plan,pathAnalysis,today());break;
+    case 'project-controls':
+      if(scenario.active()){toast('Apply or discard What-if first.',true);break;}
+      openControls(model,plan,pathAnalysis,today(),(source,signature,tasks)=>{
+        if(model!==source||scenario.active()||busy||JSON.stringify(model)!==signature)return false;
+        model.tasks=tasks;
+        render();persist();toast('Resource leveling applied',false,true);
+        return true;
+      });
+      break;
     case 'variance':openVariance({plan,path:pathAnalysis,profile,today:NOW,fmt});break;
     case 'board-filter':
       boardFilter=target.dataset.value;board.scrollTop=0;render();break;

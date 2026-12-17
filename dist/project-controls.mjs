@@ -72,7 +72,9 @@ function exportReview(data){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 
-export function openControls(model,plan,path,today){
+import {openLeveling} from './leveling.mjs';
+
+export function openControls(model,plan,path,today,apply){
   const data=reviewPlan(model,plan,path,today);
   const sections=[['Schedule issues',data.issues],['Overdue',data.late],['Critical',data.critical],['Near critical',data.near]];
   const peak=Math.max(1,...data.days.map(d=>d.hours));
@@ -85,7 +87,7 @@ export function openControls(model,plan,path,today){
     <p class="planning-caption">${esc(model.title)} · ${iso(today)} · Current plan · ${data.tasks.length} tasks</p>
     <div class="planning-form">${sections.map(([name,list],i)=>`<button type="button" class="button" data-section="${i}">${name} · ${list.length}</button>`).join('')}</div>
     <div class="planning-scroll" style="max-height:24dvh" data-results></div>
-    <h3>Workload · 14 days</h3>
+    <div class="planning-form"><h3>Workload · 14 days</h3><button type="button" class="button" data-level>Level resources</button></div>
     ${data.hours?`<p class="planning-caption">Planned hours per day · Red indicates an overloaded assignee · ${num(sum(data.days,d=>d.unassigned))} h unassigned</p>
     <div style="display:flex;align-items:end;overflow:auto;padding:6px 0">${columns}</div>
     ${conflicts.length?`<details open><summary>Over capacity · ${conflicts.length} person-days</summary><p class="planning-caption">Check float and dependencies before moving work. No dates have changed.</p><ul class="planning-scroll">${conflicts.join('')}</ul></details>`:'<p>No overload found for assigned estimates.</p>'}`:'<p class="planning-caption">Assign tasks and add estimates in Time &amp; Cost to see the daily workload.</p>'}
@@ -113,6 +115,7 @@ export function openControls(model,plan,path,today){
       ' · CPI '+(data.actual&&!data.unpriced&&data.estimated===data.tasks.length?num(n*data.earned/data.actual):'—'):'';
   };
   find('[data-export]').onclick=()=>exportReview(data);
+  find('[data-level]').onclick=()=>{dialog.close();openLeveling(model,today,apply)};
   find('[data-cost]').onclick=()=>{dialog.close();document.querySelector('[data-act=labor]').click()};
   dialog.addEventListener('click',e=>{if(e.target.closest('[data-act=jump]'))dialog.close()});
   dialog.onclose=()=>dialog.remove();
