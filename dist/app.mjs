@@ -12,6 +12,7 @@ import {bindPredecessorPicker} from './predecessor-picker.mjs';
 import {openVariance,planningDialog} from './planning-dialog.mjs';
 import {mountScenario} from './scenario.mjs';
 import {mountLaborReport} from './labor-report.mjs';
+import {openControls} from './project-controls.mjs';
 import {mountColumns} from './column-picker.mjs';
 import {overlaySVG,bindOverlay} from './schedule-overlay.mjs';
 import {mountRevisions,upgradeRevisions} from './revisions.mjs';
@@ -26,6 +27,13 @@ import { reviewAiDraft, showDraftBanner } from './ai-draft-review.mjs';
 
 const $=selector=>document.querySelector(selector);
 const optionsMenu=$('#schedule-menu'), optionsButton=$('#schedule-options');
+const controlsButton=document.createElement('button');
+controlsButton.type='button';
+controlsButton.className='layer-control';
+controlsButton.dataset.act='project-controls';
+controlsButton.setAttribute('aria-haspopup','dialog');
+controlsButton.textContent='Project Controls';
+optionsMenu.querySelector('[data-act=labor]').before(controlsButton);
 function placeOptions(){
   if(!optionsMenu.matches(':popover-open'))return;
   if(!positionPopover(optionsMenu,optionsButton,{align:'end',maxWidth:265,minWidth:265,maxHeight:480}))optionsMenu.hidePopover();
@@ -1461,6 +1469,7 @@ document.addEventListener('click',event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
+    case 'project-controls':openControls(model,plan,pathAnalysis,today());break;
     case 'variance':openVariance({plan,path:pathAnalysis,profile,today:NOW,fmt});break;
     case 'board-filter':
       boardFilter=target.dataset.value;board.scrollTop=0;render();break;
