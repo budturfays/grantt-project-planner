@@ -48,7 +48,7 @@ export function editRows(model,plan,ids,fields,matrix){
   return tasks;
 }
 const controls=(items)=>items.map(([id,label])=>'<button type="button" data-op="'+id+'">'+label+'</button>').join('');
-export function mountSheetTools({grid,anchor,read,apply,edit,insert,notify}){
+export function mountSheetTools({grid,anchor,read,apply,move,edit,insert,notify}){
   const menu=document.createElement('div'),button=document.createElement('button');
   menu.id='sheet-tools';menu.popover='auto';document.body.append(menu);
   button.id='multi-tools';button.type='button';button.title='Select rows and bulk edit';button.setAttribute('aria-label',button.title);
@@ -63,6 +63,7 @@ export function mountSheetTools({grid,anchor,read,apply,edit,insert,notify}){
   const chosen=()=>ids().filter(id=>marked.has(id));
   const paint=()=>{
     for(const n of nodes())n.classList.toggle('multi-mark',marked.has(n.dataset.row));
+    for(const bar of grid.querySelectorAll('.bar[data-id]'))bar.classList.toggle('move-mark',marked.has(bar.dataset.id));
     button.lastChild.textContent=marked.size||'';
     button.setAttribute('aria-pressed',String(multi||marked.size>0));
   };
@@ -73,7 +74,9 @@ export function mountSheetTools({grid,anchor,read,apply,edit,insert,notify}){
   }
   const fields=()=>[...nodes()[0]?.querySelectorAll('[data-field]')||[]].map(n=>n.dataset.field);
   function select(e){
-    const n=e.target.closest('.sheet-row'),id=n?.dataset.row;
+    const bar=e.target.closest('.bar[data-id]');
+    if(bar&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!multi)return;
+    const n=bar?nodes().find(node=>node.dataset.row===bar.dataset.id):e.target.closest('.sheet-row'),id=n?.dataset.row;
     if(!id||e.target.closest('input,textarea,select'))return;
     const mod=e.shiftKey||e.ctrlKey||e.metaKey||multi;
     if(mod){e.preventDefault();e.stopImmediatePropagation()}
@@ -97,7 +100,7 @@ export function mountSheetTools({grid,anchor,read,apply,edit,insert,notify}){
     const list=chosen(),one=list.length===1;
     menu.innerHTML='<strong>'+list.length+' selected</strong>'+controls([
       ...(one?[['edit','Task details'],['below','Add task below'],['child','Add subtask']]:[]),
-      ...(list.length?[['bulk','Bulk edit'],['copy','Copy rows']]:[]),
+      ...(list.length?[['move','Move dates…'],['bulk','Bulk edit'],['copy','Copy rows']]:[]),
       ['multi',multi?'Stop selecting':'Select rows'],['all','Select visible tasks'],['clear','Clear selection']]);
     if(!menu.matches(':popover-open'))menu.showPopover();
     menu.style.left=Math.max(4,Math.min(x,innerWidth-menu.offsetWidth-6))+'px';
@@ -154,6 +157,7 @@ export function mountSheetTools({grid,anchor,read,apply,edit,insert,notify}){
       return;
     }
     if(!list.length)return;
+    if(op==='move'){move(list);return}
     if(op==='bulk'){
       const dlg=planningDialog('sheet-bulk','Edit '+list.length+' rows',
         '<label>Field<select><option value="progress">Progress (%)</option><option value="priority">Priority (P0–P4)</option><option value="owners">Assignees (comma separated)</option><option value="duration">Calendar days</option><option value="estimate">Estimated hours</option></select></label><label>New value<input required></label><p role="alert"></p>',
@@ -167,5 +171,6 @@ export function mountSheetTools({grid,anchor,read,apply,edit,insert,notify}){
     }
     reset();if(op==='edit')edit(list[0]);else insert(op,list[0]);
   };
+  reset.group=id=>marked.size>1&&marked.has(id)?[...marked]:[];
   return reset;
 }

@@ -1,3 +1,4 @@
+import {scheduleCheck} from './schedule-check.mjs';
 import {mountSheetTools} from './sheet-tools.mjs';
 import {library} from './plan-library.mjs';
 import {positionPopover} from './popover-layout.mjs';
@@ -69,6 +70,9 @@ const shelf=document.createElement('button');
 shelf.className='layer-control team-shortcut';shelf.textContent='Project library';
 shelf.onclick=showLibrary;toolList.append(shelf);
 menuSection('Planning',['project-controls','calendar','task-calendars','revisions']);
+const checkButton=document.createElement('button');
+checkButton.className='layer-control';checkButton.textContent='Schedule check';
+checkButton.onclick=()=>reviewSchedule();toolList.append(checkButton);
 menuSection('Costs',['labor','cash-flow']);
 menuSection('Collaboration',['publish-report','activity']);
 const teamTool=document.createElement('button');
@@ -1744,7 +1748,15 @@ function setZoom(next,keepCenter=true){
   }
 }
 $('#chart-zoom').oninput=e=>setZoom(Number(e.target.value));
-clearSheetSelection=mountSheetTools({grid,anchor:optionsButton,read:()=>({model,plan}),
+function reviewSchedule(ids=[],offset=1){
+  if(busy||!loaded||scenario.active())return toast('Finish other edits or What-if first.',true);
+  const old=plan,signature=JSON.stringify(model);
+  scheduleCheck({model,plan,ids,offset,apply(tasks){
+    if(plan!==old||busy||scenario.active()||JSON.stringify(model)!==signature)return false;
+    model.tasks=tasks;render();persist();toast('Schedule updated');return true;
+  }});
+}
+clearSheetSelection=mountSheetTools({grid,move:reviewSchedule,anchor:optionsButton,read:()=>({model,plan}),
   notify:toast,edit:id=>{if(!scenario.active())showTask(plan.index.get(id).task)},
   insert:(kind,id)=>{if(!scenario.active()&&!busy)insertTask(kind,id)},
   apply:(tasks,state)=>{
@@ -1772,14 +1784,19 @@ function barPatch(row,kind,offset){
   return kind==='resize-end'?{duration:end-row.start+1}:{mode:'Manual',manual:start,duration:row.duration===0?0:end-start+1};
 }
 mountGanttGestures({
+  group:id=>scenario.active()?[]:clearSheetSelection.group(id),
   grid,board,lookup:id=>(scenario.projection()??plan).index.get(id),notify:toast,
   describe:(start,end,row,kind,delta)=>{
     if(scenario.active())return 'What-if · '+fmt(start)+' – '+fmt(end);
+    const ids=kind==='move'?clearSheetSelection.group(row.task.id):[];
+    if(ids.length)return ids.length+' tasks · '+(delta>0?'+':'')+delta+' d · '+fmt(start)+' – '+fmt(end);
     const tasks=updatedTasks(row.task.id,barPatch(row,kind,delta));
     const impact=delta?scheduleImpact(calculate({...model,tasks}),row.task.id):'';
     return fmt(start)+' – '+fmt(end)+(impact?'\n'+impact:'');
   },
   applyDates:(id,kind,offset)=>{
+    const ids=kind==='move'&&!scenario.active()?clearSheetSelection.group(id):[];
+    if(ids.length)return reviewSchedule(ids,offset);
     const row=(scenario.projection()??plan).index.get(id);
     const start=row.start+(kind==='resize-end'?0:offset),end=row.end+(kind==='resize-start'?0:offset);
     if(start<day('1901-01-01')||end>day('2199-12-31')){toast('วันที่อยู่นอกช่วงที่รองรับ',true);return;}

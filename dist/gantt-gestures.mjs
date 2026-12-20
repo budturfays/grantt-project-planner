@@ -1,6 +1,6 @@
 const buttonFor=(el,sel)=>el instanceof Element?el.closest(sel):null;
 
-export function mountGanttGestures({grid,board,lookup,applyDates,connect,describe,notify}){
+export function mountGanttGestures({grid,board,lookup,group,applyDates,connect,describe,notify}){
   let gesture=null,source=null,ignoreClick=false;
   function choose(id){
     source=id;
@@ -42,7 +42,12 @@ export function mountGanttGestures({grid,board,lookup,applyDates,connect,describ
     let delta=Math.round(dx/dayPixels);
     if(g.kind==='resize-start')delta=Math.max((g.row.duration??1)-36500,Math.min(delta,g.row.end-g.row.start));
     if(g.kind==='resize-end')delta=Math.min(36500-(g.row.duration??1),Math.max(delta,g.row.start-g.row.end));
+    if(g.kind==='move'&&!g.peers){
+      const ids=new Set(group(g.id));
+      g.peers=ids.size?[...g.chart.querySelectorAll('.bar[data-id]')].filter(el=>el!==g.bar&&ids.has(el.dataset.id)).map(el=>[el,el.style.translate]):[];
+    }
     const changed=g.delta!==delta;
+    if(changed)for(const [el] of g.peers??[])el.style.translate=delta*dayPixels+'px 0';
     g.delta=delta;
     const startShift=g.kind==='resize-end'?0:delta,endShift=g.kind==='resize-start'?0:delta;
     if(!g.original){
@@ -58,6 +63,7 @@ export function mountGanttGestures({grid,board,lookup,applyDates,connect,describ
     const g=gesture;
     if(!g||event&&g.pointer!==event.pointerId)return;
     gesture=null;board.classList.remove('dragging-bar');g.ghost?.remove();
+    for(const [el,old] of g.peers??[])el.style.translate=old;
     if(g.original){Object.assign(g.bar.style,g.original);g.bar.closest('.chart-row')?.classList.remove('bar-under-edit');}
     if(!event||event.type!=='pointerup'||!g.moved||!g.chart.isConnected)return;
     ignoreClick=true;setTimeout(()=>ignoreClick=false,0);

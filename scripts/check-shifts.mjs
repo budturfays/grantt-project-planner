@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {calculate,day} from '../dist/schedule.mjs';
+import {propose} from '../dist/schedule-check.mjs';
+const start=day('2027-02-01');
+const a={id:'a',mode:'Manual',manual:start,duration:3,deps:[]};
+const b={...a,id:'b',mode:'Auto',deps:[{id:'a',lag:1}]};
+const c={...b,id:'c',deps:[{id:'b',lag:1}]};
+const run=(tasks,options)=>{
+  const model={start,weekend:[0,6],holidays:[],tasks};
+  return propose(model,calculate(model),options);
+};
+const shift={ids:['a','b'],offset:3};
+const trial=run([a,b,c],shift);
+assert.equal(trial.newFinish-trial.oldFinish,3);
+assert.equal(trial.blocked.length,0);
+assert.equal(trial.tasks[1].mode,'Auto');
+assert.equal(trial.rows.length,3);
+assert.equal(a.manual,start);
+assert.ok(run([a,b,{...c,progress:.2}],shift).blocked.length);
+assert.ok(run([a,{...b,actualStart:start}],shift).blocked.length);
+assert.ok(run([a,b,c],{ids:['b'],offset:-2}).blocked.length);
+const fixed=run([a,{...b,mode:'Manual',manual:start+1},{...c,mode:'Manual',manual:start+4}],{});
+assert.equal(fixed.newFinish,start+8);
+assert.equal(fixed.count,2);
+assert.deepEqual(fixed.blocked,[]);
+assert.equal(run([a,b,c],{from:start+5}).newFinish,start+13);
+assert.equal(run([a,b,c],{}).count,0);
+console.log('Group move, linked tasks, schedule repair and actual date guards passed');

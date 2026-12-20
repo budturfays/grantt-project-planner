@@ -1,3 +1,16 @@
+#grid .bar.move-mark{outline:2px solid #1351a8;outline-offset:2px}
+#schedule-check{width:min(650px,96vw);color:#172e49;font-size:14px}
+#schedule-check label{display:flex;align-items:center;gap:9px;font-weight:600}
+#schedule-check input[type=number]{width:96px;border:1px solid #c1d0df;border-radius:6px;padding:7px;font-size:16px}
+#schedule-check p,#schedule-check [role=status]{color:#52647c;font-size:13px;line-height:1.55}
+#schedule-check .planning-footer{align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#schedule-check .check-summary{background:#eef5ff;color:#144b92;display:flex;gap:10px;flex-wrap:wrap;padding:12px;font-variant-numeric:tabular-nums}
+#schedule-check .check-row{display:grid;grid-template-columns:1fr auto;gap:4px;padding:10px 0;border-bottom:1px solid #dbe5ef;overflow-wrap:anywhere}
+#schedule-check .check-row span{font-size:12px;color:#435e80}
+#schedule-check .check-row :is(div,small){grid-column:1/-1;font-size:13px;font-variant-numeric:tabular-nums}
+#schedule-check .check-warning,#schedule-check small{color:#a53918}
+#schedule-check .check-warning{padding:10px;background:#fff5ed;line-height:1.65}
+@media(max-width:500px){#schedule-check .check-row{grid-template-columns:1fr}#schedule-check .dialog-body{padding:12px}}
 #field-center{width:min(970px,97vw);max-width:97vw;max-height:94dvh;color:#18304b}
 #field-center .dialog-body{display:block;min-height:0;overflow:auto;padding:0 20px 20px}
 #field-center nav{display:flex;overflow:auto;gap:14px;background:white;position:sticky;top:0;z-index:2;border-bottom:1px solid #dce3eb}
