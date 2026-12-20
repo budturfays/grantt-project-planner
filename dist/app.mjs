@@ -123,7 +123,7 @@ function syncSharedScroll(){
   grid.querySelector('.sheet-head').scrollLeft=offset;
   grid.querySelector('.sheet-body').scrollLeft=offset;
 }
-board.addEventListener('scroll',syncSharedScroll);
+let jumpCache;
 function updateBarJumps(){
   const chart=grid.querySelector('.chart-body');
   if(!chart)return;
@@ -131,18 +131,27 @@ function updateBarJumps(){
   const split=view==='gantt'?parseFloat(grid.style.getPropertyValue('--left')):0;
   const left=Math.max(0,pane.left+board.clientLeft+split-rect.left);
   const right=Math.min(chart.clientWidth,pane.left+board.clientLeft+board.clientWidth-rect.left);
-  for(const button of chart.querySelectorAll('.bar-jump')){
-    const earlier=Number(button.dataset.end)<=left,later=Number(button.dataset.start)>=right;
-    button.hidden=!(earlier||later)||right-left<45;
+  if(jumpCache?.chart!==chart)jumpCache={chart,buttons:[...chart.querySelectorAll('.bar-jump')].map(button=>({button,start:Number(button.dataset.start),end:Number(button.dataset.end)}))};
+  if(jumpCache.left===left&&jumpCache.right===right)return;
+  jumpCache.left=left;jumpCache.right=right;
+  for(const {button,start,end} of jumpCache.buttons){
+    const earlier=end<=left,later=start>=right;
+    const hide=!(earlier||later)||right-left<45;
+    if(button.hidden!==hide)button.hidden=hide;
     if(button.hidden)continue;
     button.style.left=(earlier?left+5:right-37)+'px';
-    button.dataset.direction=earlier?'left':'right';
+    const direction=earlier?'left':'right';
+    if(button.dataset.direction!==direction)button.dataset.direction=direction;
   }
 }
-let jumpFrame;
+let jumpFrame,lastHorizontal;
 board.addEventListener('scroll',()=>{
   if(jumpFrame)return;
-  jumpFrame=requestAnimationFrame(()=>{jumpFrame=0;updateBarJumps();});
+  if(board.scrollLeft===lastHorizontal)return;
+  jumpFrame=requestAnimationFrame(()=>{
+    jumpFrame=0;lastHorizontal=board.scrollLeft;
+    syncSharedScroll();updateBarJumps();
+  });
 });
 grid.addEventListener('focusin',event=>{
   if(board.dataset.view!=='gantt'||!event.target.closest('[data-field]'))return;
@@ -585,6 +594,15 @@ function showLibrary(){
   const current=model, prefix='library:';
   const valid=()=>current===model&&!busy&&!team?.active()&&!scenario.active();
   library({current,
+    source:()=>{
+      if(!valid())throw Error('Reopen library before saving.');
+      return {model,archive};
+    },
+    restore:data=>{
+      if(!valid())throw Error('Reopen library before restoring.');
+      const id=crypto.randomUUID(),name='Restored · '+data.model.title;
+      return dbRun('readwrite',s=>s.put({...data,name,id,at:Date.now()},prefix+id));
+    },
     get:()=>dbRun('readonly',s=>s.getAll(IDBKeyRange.bound(prefix,prefix+'~'))),
     put:name=>{
       if(!valid())throw Error();

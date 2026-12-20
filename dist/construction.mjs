@@ -70,7 +70,7 @@ export function printLayout(panel,settings){
   header.textContent=settings.title;
   if(settings.title)report.prepend(header);
   const style=document.createElement('style');
-  style.textContent='@page {size: '+settings.paper+' '+settings.orientation+'; margin: 12mm}';
+  style.textContent='@page {size: '+settings.paper+' '+settings.orientation+'; margin: 12mm 12mm 16mm; @bottom-right {content: "Page " counter(page) " / " counter(pages); font: 9pt sans-serif; color: #40556d}}';
   document.head.append(style);document.body.append(report);
   try{window.print()}finally{report.remove();style.remove()}
 }

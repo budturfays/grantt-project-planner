@@ -15,7 +15,7 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-const tabs={overview:'Dashboard',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',backup:'Backups',keys:'Shortcuts'};
+const tabs={overview:'Dashboard',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',backup:'Backups',keys:'Shortcuts'};
 
 export function manpower(model,plan,start,count,hours){
   return Array.from({length:count},(_,i)=>{
@@ -40,7 +40,7 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     '<nav aria-label="Project tools">'+Object.entries(tabs).map(([k,v])=>btn(k,v)).join('')+'</nav><section></section>',
     '<span role="status"></span><div data-buttons></div>');
   const q=s=>dlg.querySelector(s),panel=q('section'),status=q('[role=status]'),buttons=q('[data-buttons]');
-  const settings={paper:'A4',orientation:'landscape',scale:100,title:''};
+  const settings={paper:'A4',orientation:'landscape',scale:100,title:'',client:'',revision:'',prepared:'',checked:'',approved:''};
   const actuals=new Map(),drafts=new Map(),cuts=new Map(),supplies=new Map();
   let start=now,count=14,shift=8,target=finish(baseline?.rows||[])??end,preview,logo='',backups=[];
   const notice=t=>status.textContent=t;
@@ -62,6 +62,16 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     buttons.innerHTML=editable?btn('save',tab==='recover'?'Apply plan':'Save changes',true):
       ['keys','backup'].includes(tab)?'':'<label class="field-logo">Logo<input type="file" accept="image/png,image/jpeg" data-logo></label>'+btn('layout','Layout')+btn('pdf','Print / PDF');
     let html='<div class="field-title"><img alt="" '+(logo?'src="'+logo+'"':'hidden')+'><div><strong>'+esc(model.title)+'</strong><small>'+tabs[tab]+' · '+iso(now)+'</small></div></div>';
+    if(tab==='client'){
+      const profile=progressProfile(plan.rows);
+      const delta=finish(baseline?.rows??[]);
+      html+='<div class="client-meta"><span>Client <b>'+esc(settings.client||'—')+'</b></span><span>Revision <b>'+esc(settings.revision||'—')+'</b></span><span>Baseline <b>'+esc(baseline?.name||'—')+'</b></span></div>'+
+        stats([['Scheduled finish',stamp(end)],['Vs baseline',diff(end==null||delta==null?null:end-delta)],['Planned',pct(profile.planned(now))],['Actual',pct(profile.actual)]])+
+        '<h3>Schedule status</h3>'+table(['Activity','Start','Finish','Done','Status'],plan.rows.map(r=>[
+          r.summary?'<strong>'+label(r)+'</strong>':label(r),stamp(r.start),stamp(r.end),pct(r.progress),
+          r.summary?'Phase':r.progress===1?'Complete':r.end==null?'Unscheduled':r.end<now?span((now-r.end)+' d overdue','risk'):r.progress>0?'In progress':'Pending']))+
+        '<div class="client-sign">'+[['Prepared by',settings.prepared],['Checked by',settings.checked],['Approved by',settings.approved]].map(([title,name])=>'<div>'+title+'<strong>'+esc(name)+'</strong><small>Date __________________</small></div>').join('')+'</div>';
+    }
     if(tab==='overview'){
       const profile=progressProfile(plan.rows),pending=remaining.filter(critical);
       html+=stats([['Finish',stamp(end)],['Planned',pct(profile.planned(now))],['Actual',pct(profile.actual)],['Complete',rows.length-remaining.length+' / '+rows.length]])+
@@ -183,14 +193,14 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     }
     if(k==='layout'){
       const d=planningDialog('print-settings','Print layout',
-        '<label>Paper<select name="paper"><option>A4</option><option>A3</option></select></label><label>Orientation<select name="orientation"><option>landscape</option><option>portrait</option></select></label><label>Scale (%)<input type="number" min="50" max="150" required name="scale"></label><label>Title block<input maxlength="160" name="title" placeholder="Company · Project no. · Revision"></label>',
+        '<label>Paper<select name="paper"><option>A4</option><option>A3</option></select></label><label>Orientation<select name="orientation"><option>landscape</option><option>portrait</option></select></label><label>Scale (%)<input type="number" min="50" max="150" required name="scale"></label><label>Title block<input maxlength="160" name="title" placeholder="Company · Project no."></label><fieldset><legend>Client report</legend><label>Client<input name="client" maxlength="120"></label><label>Revision<input name="revision" maxlength="60"></label><label>Prepared by<input name="prepared" maxlength="90"></label><label>Checked by<input name="checked" maxlength="90"></label><label>Approved by<input name="approved" maxlength="90"></label></fieldset>',
         '<button class="button primary" data-done>Apply</button>');
       const fields=[...d.querySelectorAll('[name]')];
       for(const field of fields)field.value=settings[field.name];
       d.querySelector('[data-done]').onclick=()=>{
         if(fields.some(f=>!f.reportValidity()))return;
         for(const field of fields)settings[field.name]=field.value;
-        d.close();notice(settings.paper+' · '+settings.orientation+' · '+settings.scale+'%');
+        d.close();if(tab==='client')draw();notice(settings.paper+' · '+settings.orientation+' · '+settings.scale+'%');
       };
       d.onclose=()=>d.remove();d.showModal();return;
     }

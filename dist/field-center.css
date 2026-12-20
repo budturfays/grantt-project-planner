@@ -1,3 +1,43 @@
+/* Shared dialog controls. Keep compact grid editors and icon buttons independent. */
+:root{--desk-ink:#182f4a;--desk-muted:#516680;--desk-line:#dce5ef;--desk-action:#1260cc;--desk-type:"Segoe UI",Tahoma,Arial,sans-serif}
+body dialog:is([id],.revision-dialog),body .ant-modal-content{font-family:var(--desk-type);color:var(--desk-ink);font-variant-numeric:tabular-nums}
+body dialog:is([id],.revision-dialog) .dialog-head{border-bottom:1px solid var(--desk-line);gap:10px}
+body dialog:is([id],.revision-dialog) .dialog-head h2,body #task-dialog .dialog-head h2,body .ant-modal-title{font:650 19px/1.32 var(--desk-type)!important;letter-spacing:-.02em;color:var(--desk-ink);margin:0}
+body dialog:is([id],.revision-dialog) :is(input,textarea,select,button){font-family:var(--desk-type)}
+body dialog:is([id],.revision-dialog) .button:not(.icon-only),body .ant-modal-footer .ant-btn{border-radius:6px;min-height:34px;padding-inline:11px;font-size:13px;font-weight:600;box-shadow:none}
+body dialog:is([id],.revision-dialog) .button.primary:not(:disabled){background:var(--desk-action);color:white;border-color:var(--desk-action)}
+body dialog:is([id],.revision-dialog) .button.primary:not(:disabled):hover{background:#104fa5}
+body dialog:is([id],.revision-dialog) .planning-footer{border-top:1px solid var(--desk-line);padding:10px 18px;gap:8px;flex-wrap:wrap}
+body dialog:is([id],.revision-dialog) :is(input,button,select,textarea):focus-visible{outline:2px solid #3879d4;outline-offset:1px}
+body dialog:is([id],.revision-dialog)::backdrop{background:rgb(16 37 62 / 33%)}
+body dialog.planning-dialog .dialog-head{padding:13px 18px}
+body dialog.planning-dialog .dialog-body{line-height:1.45}
+#plan-library .backup-files{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.backup-files label{position:relative;overflow:hidden;cursor:pointer}
+.backup-files input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.backup-files label:focus-within{outline:2px solid var(--desk-action)}
+#plan-library small{line-height:1.5}
+#print-settings fieldset{border:1px solid var(--desk-line);padding:10px 12px;min-width:0}
+#print-settings legend{font-weight:600}
+.client-meta,.client-sign{display:flex;gap:16px;flex-wrap:wrap;color:var(--desk-muted);font-size:13px;overflow-wrap:anywhere}
+.client-meta b{display:block;color:var(--desk-ink)}
+.client-sign{margin-top:24px;break-inside:avoid}
+.client-sign>div{flex:1;min-width:120px}
+.client-sign strong{display:block;margin-top:42px;border-top:1px solid #8da1b9;padding-top:6px;color:var(--desk-ink)}
+@media print{
+ #desk-print .field-table{display:block}
+ #desk-print thead{display:table-header-group}
+ #desk-print th{position:static}
+ #desk-print h3,#desk-print .field-title{break-after:avoid}
+ #desk-print .client-sign{flex-wrap:nowrap}
+ #desk-print .client-sign small{font-size:10px}
+}
+@media(max-width:640px){
+ body dialog.planning-dialog .dialog-head,body dialog:is([id],.revision-dialog) .planning-footer{padding:10px 12px}
+ body dialog:is([id],.revision-dialog) .dialog-head h2,body #task-dialog .dialog-head h2{font-size:17px!important}
+ body dialog:is([id],.revision-dialog) .button:not(.icon-only){padding-inline:9px;min-height:36px}
+ body dialog:is([id],.revision-dialog) :is(input:not([type=checkbox],[type=radio]),textarea,select){font-size:16px}
+}
 #grid .bar.move-mark{outline:2px solid #1351a8;outline-offset:2px}
 #schedule-check{width:min(650px,96vw);color:#172e49;font-size:14px}
 #schedule-check label{display:flex;align-items:center;gap:9px;font-weight:600}
