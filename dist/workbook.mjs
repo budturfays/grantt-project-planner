@@ -150,7 +150,7 @@ export async function openWorkbook(buffer,name) {
       name:taskName.replace(/^(?:\.\s+)+/,''),lead:value('lead'),mode:mode==='auto'||startFormula.includes('_PSAuto')?'Auto':'Manual',
       manual,duration,progress:num(value('progress')),deps:[],sourceRow
     };
-    for(const k of ['priority','description','owners','comments','attachments','estimatedHours'])if(extras[task.id]?.[k]!=null)task[k]=extras[task.id][k];
+    for(const k of ['priority','description','owners','comments','attachments','estimatedHours','actualStart','actualFinish'])if(extras[task.id]?.[k]!=null)task[k]=extras[task.id][k];
     const item={task,wbs,cachedEnd,mode,pred:trim(value('dep'))};
     stack.splice(level-1,stack.length,item);oldWbs.set(wbs,item);oldDates.set(task.id,item);
     tasks.push(task);last=sourceRow;

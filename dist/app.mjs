@@ -1,3 +1,5 @@
+import {mountSheetTools} from './sheet-tools.mjs';
+import {library} from './plan-library.mjs';
 import {positionPopover} from './popover-layout.mjs';
 import {mountPublisher} from './client-report.mjs';
 import {mountSavedViews,mountTemplates} from './planning-views.mjs';
@@ -63,6 +65,9 @@ deskButton.className='layer-control team-shortcut';
 deskButton.textContent='Project desk';
 deskButton.onclick=()=>showDesk('overview');
 toolList.append(deskButton);
+const shelf=document.createElement('button');
+shelf.className='layer-control team-shortcut';shelf.textContent='Project library';
+shelf.onclick=showLibrary;toolList.append(shelf);
 menuSection('Planning',['project-controls','calendar','task-calendars','revisions']);
 menuSection('Costs',['labor','cash-flow']);
 menuSection('Collaboration',['publish-report','activity']);
@@ -295,6 +300,7 @@ phaseButton.setAttribute('aria-label','Add Phase');
 phaseButton.title='Add Phase';
 setScheduleFocus(compactView.matches);
 const preferredView=()=>compactView.matches?'timeline':'gantt';
+var clearSheetSelection;
 let model=sample(),archive=null,plan,origin=model.start,span=21,view=compactView.matches?'list':'gantt',arrows=true,query='',selected=model.tasks[1]?.id;
 let criticalOn=false,barLabels=true,critical;
 try{criticalOn=localStorage.getItem('schedule.criticalPath')==='on';barLabels=localStorage.getItem('schedule.barLabels')!=='off';}catch{}
@@ -569,6 +575,27 @@ function saveWithBackup(){
     };
     return store.put(current,documentKey);
   });
+}
+function showLibrary(){
+  if(!loaded||busy||!db||samplePreview||team?.active()||scenario.active()||draftId)return toast('Library is available in the local personal workspace.',true);
+  const current=model, prefix='library:';
+  const valid=()=>current===model&&!busy&&!team?.active()&&!scenario.active();
+  library({current,
+    get:()=>dbRun('readonly',s=>s.getAll(IDBKeyRange.bound(prefix,prefix+'~'))),
+    put:name=>{
+      if(!valid())throw Error();
+      const id=crypto.randomUUID();
+      return dbRun('readwrite',s=>s.put({model,archive,name,id,at:Date.now()},prefix+id));
+    },
+    remove:id=>dbRun('readwrite',s=>s.delete(prefix+id)),
+    open:async id=>{
+      const data=await dbRun('readonly',s=>s.get(prefix+id));
+      if(!valid()||!data)return false;
+      if(taskDialog.open)taskDialog.close();
+      model=data.model;archive=data.archive;origin=initialDate();selected=model.tasks[0]?.id;
+      traceId=null;query='';boardFilter='all';collapsed.clear();$('#search').value='';
+      board.scrollLeft=board.scrollTop=0;render();await persist();return true;
+    }});
 }
 function showDesk(tab){
   if(busy||!loaded||document.querySelector('dialog:modal'))return;
@@ -983,6 +1010,7 @@ function render(focus=null) {
   }
   board.classList.toggle('unpin',view==='list');
   grid.innerHTML=table;
+  clearSheetSelection?.();
   updateHierarchyControls();
   const sheet=grid.querySelector('.sheet-body');
   tableOverflow=view==='gantt'?Math.max(0,sheet.scrollWidth-sheet.clientWidth):0;
@@ -1716,6 +1744,13 @@ function setZoom(next,keepCenter=true){
   }
 }
 $('#chart-zoom').oninput=e=>setZoom(Number(e.target.value));
+clearSheetSelection=mountSheetTools({grid,anchor:optionsButton,read:()=>({model,plan}),
+  notify:toast,edit:id=>{if(!scenario.active())showTask(plan.index.get(id).task)},
+  insert:(kind,id)=>{if(!scenario.active()&&!busy)insertTask(kind,id)},
+  apply:(tasks,state)=>{
+    if(!loaded||busy||scenario.active()||state.model!==model||state.plan!==plan)return false;
+    model.tasks=tasks;render();persist();toast('Rows updated');return true;
+  }});
 mountGridEditor({grid,compactMobile:()=>compactView.matches&&density==='compact',read:field=>field==='work'?(scenario.projection()??plan):plan,selectRow:id=>{
   if(selected===id)return;
   const old=rowElement(selected),next=rowElement(id);

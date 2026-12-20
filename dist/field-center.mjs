@@ -1,3 +1,4 @@
+import {construction,deliveries,itemLine,readItems,suppliesMarkup,printLayout} from './construction.mjs';
 import {calculate,day,iso,today} from './schedule.mjs';
 import {esc,pct,planningDialog} from './planning-dialog.mjs';
 import {laborSummary} from './labor-report.mjs';
@@ -14,8 +15,8 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-const tabs={overview:'Dashboard',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',materials:'Materials',backup:'Backups',keys:'Shortcuts'};
-const states=['To order','Ordered','In transit','Received'];
+const tabs={overview:'Dashboard',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',backup:'Backups',keys:'Shortcuts'};
+
 export function manpower(model,plan,start,count,hours){
   return Array.from({length:count},(_,i)=>{
     const date=start+i,{groups}=laborSummary(model,plan,date,date);
@@ -39,7 +40,8 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     '<nav aria-label="Project tools">'+Object.entries(tabs).map(([k,v])=>btn(k,v)).join('')+'</nav><section></section>',
     '<span role="status"></span><div data-buttons></div>');
   const q=s=>dlg.querySelector(s),panel=q('section'),status=q('[role=status]'),buttons=q('[data-buttons]');
-  const drafts=new Map(),cuts=new Map(),supplies=new Map();
+  const settings={paper:'A4',orientation:'landscape',scale:100,title:''};
+  const actuals=new Map(),drafts=new Map(),cuts=new Map(),supplies=new Map();
   let start=now,count=14,shift=8,target=finish(baseline?.rows||[])??end,preview,logo='',backups=[];
   const notice=t=>status.textContent=t;
   const period=()=>'<div class="field-form"><label>From <input type="date" data-start value="'+iso(start)+'"></label><label>Weeks <select data-count>'+[14,21,28].map(n=>'<option value="'+n+'" '+(count===n?'selected':'')+'>'+n/7+'</option>').join('')+'</select></label>'+
@@ -56,9 +58,9 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     notice('');
     q('.desk-nav').value=tab;
     for(const b of dlg.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.field===tab));
-    const editable=['update','recover','materials'].includes(tab);
+    const editable=['update','recover','materials','actuals'].includes(tab);
     buttons.innerHTML=editable?btn('save',tab==='recover'?'Apply plan':'Save changes',true):
-      ['keys','backup'].includes(tab)?'':'<label class="field-logo">Logo<input type="file" accept="image/png,image/jpeg" data-logo></label>'+btn('pdf','Print / PDF');
+      ['keys','backup'].includes(tab)?'':'<label class="field-logo">Logo<input type="file" accept="image/png,image/jpeg" data-logo></label>'+btn('layout','Layout')+btn('pdf','Print / PDF');
     let html='<div class="field-title"><img alt="" '+(logo?'src="'+logo+'"':'hidden')+'><div><strong>'+esc(model.title)+'</strong><small>'+tabs[tab]+' · '+iso(now)+'</small></div></div>';
     if(tab==='overview'){
       const profile=progressProfile(plan.rows),pending=remaining.filter(critical);
@@ -93,13 +95,26 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     if(tab==='update'){
       html+=note('Enter 0–100%. Clear a value to mark it unreported.')+rows.map((r,i)=>'<label class="field-progress"><span>'+label(r)+'<small>'+stamp(r.end)+'</small></span><input type="number" inputmode="decimal" step="any" min="0" max="100" data-progress="'+i+'" value="'+(drafts.get(i)??(r.progress==null?'':num(r.progress*100)))+'">%</label>').join('');
     }
-    if(tab==='materials'){
-      html+=note('Track one delivery per task. Clear the item name to remove a delivery. Red dates fall after the task starts or are overdue.')+rows.map((r,i)=>{
-        const m=supplies.get(i)??r.task.delivery??{};
-        const risk=m.date&&m.state!=='Received'&&(day(m.date)<now||r.start!=null&&day(m.date)>r.start);
-        return '<div class="field-mat" data-row="'+i+'"><strong>'+label(r)+'<small>Needed '+stamp(r.start)+'</small></strong><input aria-label="Material" placeholder="Item / PO" maxlength="140" value="'+esc(m.item)+'"><select aria-label="Order status">'+states.map(s=>'<option '+(m.state===s?'selected':'')+'>'+s+'</option>').join('')+'</select><input aria-label="Delivery date" class="'+(risk?'risk':'')+'" type="date" value="'+esc(m.date)+'"></div>';
-      }).join('');
+    if(tab==='actuals'){
+      html+=note('Record actual dates separately from planned dates. A finish requires a start and sets progress to 100%.')+
+        table(['Task','Actual start','Actual finish'],rows.map((r,i)=>[label(r),...['actualStart','actualFinish'].map(k=>'<input type="date" aria-label="'+k+' '+r.wbs+'" min="1901-01-01" max="'+iso(now)+'" data-actual="'+i+'" data-kind="'+k+'" value="'+iso(r.task[k])+'">')]));
     }
+    if(tab==='forecast'){
+      const x=construction(model,plan,baseline,now);
+      const money=n=>(n/100).toLocaleString('en-GB',{maximumFractionDigits:2});
+      const projected=leaf(x.forecast),last=projected.some(r=>r.end==null)?null:finish(projected);
+      html+=stats([['Planned finish',stamp(end)],['Forecast',stamp(last)],['SPI',x.spi==null?'—':num(x.spi)],['CPI',x.cpi==null?'—':num(x.cpi)]])+
+        stats([['Budget · THB',money(x.bac)],['PV',money(x.pv)],['EV',money(x.ev)],['AC',money(x.ac)]])+
+        note('PV uses linear calendar days on '+(baseline?'baseline '+esc(baseline.name):'current dates')+'. EV uses reported progress. AC includes expenses to date and rated time logs. Avoid duplicate labor costs.')+
+        (!x.bac?note('Enter task budgets under Cost & Cash Flow.'): '')+
+        (x.excluded||x.missing?note('Excluded budget · '+money(x.excluded)+' THB. Unpriced logs · '+x.missing+'. Indices may be incomplete.'):'')+
+        note('Forecast assumes current progress per elapsed day continues, using actual start where available. Unstarted tasks move to tomorrow at the earliest. Completed tasks without actual dates retain planned dates.')+
+        table(['Task','Planned','Forecast','Shift','Check'],rows.map(r=>{
+          const f=x.forecast.index.get(r.task.id);
+          return [label(r),stamp(r.end),stamp(f.end),diff(f.end==null||r.end==null?null:f.end-r.end),esc(f.issues.join(', '))||'—'];
+        }));
+    }
+    if(tab==='materials')html+=note('Add deliveries per task. Red dates are overdue or later than the planned start.')+suppliesMarkup(rows,now);
     if(tab==='keys')html+=table(['Action','Key'],[['Dashboard','D'],['Progress update','U'],['Lookahead','L'],['Manpower','M'],['Today (timeline)','T'],['What-if','W'],['Undo / redo','Ctrl + Z / Ctrl + Y'],['Shortcuts','?']])+note('Use these keys outside text fields and dialogs.');
     if(tab==='backup'){
       html+=note(history?'Up to 8 previous saves on this browser, including the source workbook. Restoring replaces the current local plan.':'Available for personal plans saved in this browser.');
@@ -120,13 +135,13 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     if('cut' in d){
       if(el.validity.valid){cuts.delete(d.cut);if(+el.value)cuts.set(d.cut,+el.value);recovery()}
     }
-    const box=el.closest('[data-row]');
-    if(box){
-      const [,item,state,date]=box.children;
-      const i=+box.dataset.row;
-      supplies.set(i,{item:item.value,state:state.value,date:date.value});
-      date.classList.toggle('risk',!!date.value&&state.value!=='Received'&&(day(date.value)<now||rows[i].start!=null&&day(date.value)>rows[i].start));
+    if('actual' in d){
+      const i=+d.actual,t=rows[i].task;
+      const value=actuals.get(i)??{actualStart:t.actualStart??null,actualFinish:t.actualFinish??null};
+      value[d.kind]=day(el.value);actuals.set(i,value);
     }
+    const box=el.closest('[data-row]');
+    if(box)supplies.set(+box.dataset.row,readItems(box,rows[+box.dataset.row],now));
   };
   dlg.onchange=e=>{
     const el=e.target,d=el.dataset;
@@ -150,19 +165,36 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     draw();
   };
   dlg.onclick=async e=>{
+    const group=e.target.closest('.supply-group');
+    if(group&&e.target.matches('button')){
+      const i=+group.dataset.row;
+      if(e.target.hasAttribute('data-add')){
+        if(group.querySelectorAll('.supply-line').length>=50)return notice('Maximum 50 deliveries per task');
+        e.target.insertAdjacentHTML('beforebegin',itemLine({},rows[i],now));
+      }else e.target.closest('.supply-line').remove();
+      supplies.set(i,readItems(group,rows[i],now));return;
+    }
     const k=e.target.closest('[data-field]')?.dataset.field;
     if(!k)return;
     if(k in tabs){
       if(k===tab)return;
-      if((drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))return;
-      drafts.clear();cuts.clear();supplies.clear();tab=k;draw();return;
+      if((actuals.size||drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))return;
+      actuals.clear();drafts.clear();cuts.clear();supplies.clear();tab=k;draw();return;
     }
-    if(k==='pdf'){
-      const report=panel.cloneNode(true);report.id='desk-print';
-      report.querySelectorAll('.field-form,.field-links').forEach(el=>el.remove());
-      document.body.append(report);
-      try{window.print()}finally{report.remove()}return;
+    if(k==='layout'){
+      const d=planningDialog('print-settings','Print layout',
+        '<label>Paper<select name="paper"><option>A4</option><option>A3</option></select></label><label>Orientation<select name="orientation"><option>landscape</option><option>portrait</option></select></label><label>Scale (%)<input type="number" min="50" max="150" required name="scale"></label><label>Title block<input maxlength="160" name="title" placeholder="Company · Project no. · Revision"></label>',
+        '<button class="button primary" data-done>Apply</button>');
+      const fields=[...d.querySelectorAll('[name]')];
+      for(const field of fields)field.value=settings[field.name];
+      d.querySelector('[data-done]').onclick=()=>{
+        if(fields.some(f=>!f.reportValidity()))return;
+        for(const field of fields)settings[field.name]=field.value;
+        d.close();notice(settings.paper+' · '+settings.orientation+' · '+settings.scale+'%');
+      };
+      d.onclose=()=>d.remove();d.showModal();return;
     }
+    if(k==='pdf'){printLayout(panel,settings);return}
     if(k.startsWith('restore')){
       const b=backups[+k.slice(7)];
       if(b&&window.confirm('Restore '+b.model.title+' and replace the active plan?')){
@@ -178,9 +210,13 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
       }else{
         const changes=new Map();
         for(const [i,v] of drafts)changes.set(rows[i].task.id,{progress:v===''?null:+v/100});
+        for(const [i,v] of actuals){
+          if(v.actualFinish!=null&&(v.actualStart==null||v.actualFinish<v.actualStart))return notice('Check actual dates for '+rows[i].wbs);
+          changes.set(rows[i].task.id,v.actualFinish!=null?{...v,progress:1}:v);
+        }
         for(const [i,v] of supplies){
-          if(!v.item.trim()&&!rows[i].task.delivery)return notice('Enter an item for '+rows[i].wbs);
-          changes.set(rows[i].task.id,{delivery:v.item.trim()?v:null});
+          if(v.some(m=>!m.item))return notice('Enter an item for '+rows[i].wbs);
+          changes.set(rows[i].task.id,{deliveries:v,delivery:null});
         }
         if(!changes.size)return notice('No changes yet.');
         tasks=model.tasks.map(t=>changes.has(t.id)?{...t,...changes.get(t.id)}:t);
@@ -189,10 +225,10 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     }
   };
   dlg.addEventListener('cancel',event=>{
-    if((drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))event.preventDefault();
+    if((actuals.size||drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))event.preventDefault();
   });
   dlg.querySelector('form').onsubmit=event=>{
-    if((drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))event.preventDefault();
+    if((actuals.size||drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))event.preventDefault();
   };
   dlg.onclose=()=>dlg.remove();
   dlg.showModal();draw();

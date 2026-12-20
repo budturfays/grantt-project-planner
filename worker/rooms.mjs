@@ -19,6 +19,10 @@ function validDependency(link) {
     optional(link.type,v=>["FS","SS","FF","SF"].includes(v)) && optional(link.unit,v=>v==="calendar");
 }
 
+function delivery(m){
+  return record(m)&&shortText(m.item,140)&&['To order','Ordered','In transit','Received'].includes(m.state)&&
+    (m.date===''||(/^\d{4}-\d\d-\d\d$/.test(m.date)&&Number.isFinite(Date.parse(m.date))));
+}
 function validSchedule(model) {
   if (!record(model) || !shortText(model.title, 220) || !optional(model.start, validDay) ||
       !list(model.tasks, 700) || !list(model.weekend, 7) || !list(model.holidays, 2048)) return false;
@@ -37,8 +41,8 @@ function validSchedule(model) {
         !optional(task.progress, validProgress) || !optional(task.duration, v => integerBetween(v, 0, 1000000)) ||
         !list(task.deps, 700) || !task.deps.every(validDependency)) return false;
     if (!optional(task.priority,v=>["","P0","P1","P2","P3","P4"].includes(v)) ||
-        !optional(task.delivery,m=>record(m)&&shortText(m.item,140)&&['To order','Ordered','In transit','Received'].includes(m.state)&&
-          (m.date===''||(/^\d{4}-\d\d-\d\d$/.test(m.date)&&Number.isFinite(Date.parse(m.date))))) ||
+        !optional(task.actualStart,validDay)||!optional(task.actualFinish,v=>validDay(v)&&task.actualStart!=null&&v>=task.actualStart)||
+        !optional(task.delivery,delivery)||!optional(task.deliveries,items=>list(items,50)&&items.every(delivery))||
         !optional(task.estimatedHours,v=>numberBetween(v,0,100000)) ||
         !optional(task.description,v=>shortText(v,4000)) ||
         !optional(task.owners,v=>Array.isArray(v)&&v.every(n=>shortText(n,400))) ||

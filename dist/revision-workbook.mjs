@@ -48,6 +48,8 @@ export async function readRevisionMetadata(labels,sheet){
     for(const t of Object.values(extras)){
       if(!t||!['priority','description'].every(k=>t[k]==null||typeof t[k]==='string')||
         !(t.estimatedHours==null||Number.isFinite(t.estimatedHours)&&t.estimatedHours>=0&&t.estimatedHours<=100000)||
+        !['actualStart','actualFinish'].every(k=>t[k]==null||Number.isInteger(t[k])&&Math.abs(t[k])<3000000)||
+        (t.actualFinish!=null&&(t.actualStart==null||t.actualFinish<t.actualStart))||
         !(t.owners??[]).every(v=>typeof v==='string')||
         !(t.comments??[]).every(v=>typeof v.text==='string'&&typeof v.author==='string')||
         !(t.attachments??[]).every(v=>typeof v.name==='string'&&typeof v.bytes==='string'&&/^[a-z0-9+/]*={0,2}$/i.test(v.bytes)))throw error();
@@ -62,6 +64,7 @@ export async function writeRevisionMetadata(wb,model,plan,number,sheet,includeLa
   const extras={};
   for(const t of model.tasks){
     const entries=['priority','description','owners','comments','attachments'].filter(k=>t[k]?.length).map(k=>[k,t[k]]);
+    for(const k of ['actualStart','actualFinish'])if(t[k]!=null)entries.push([k,t[k]]);
     if(includeLabor&&t.estimatedHours!=null)entries.push(['estimatedHours',t.estimatedHours]);
     if(entries.length)extras[t.id]=Object.fromEntries(entries);
   }
