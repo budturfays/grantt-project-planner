@@ -44,9 +44,29 @@ const cashButton=controlsButton.cloneNode(false);
 cashButton.dataset.act='cash-flow';
 cashButton.textContent='Cost & Cash Flow';
 controlsButton.after(cashButton);
+const toolList=optionsMenu.querySelector('.layer-controls');
+function menuSection(label,keys){
+  const heading=document.createElement('div');
+  heading.className='tools-heading';heading.textContent=label;
+  toolList.append(heading);
+  for(const key of keys){
+    const node=optionsMenu.querySelector(key.startsWith('#')?key:'[data-act="'+key+'"]');
+    if(node)toolList.append(node);
+  }
+}
+menuSection('Planning',['project-controls','calendar','task-calendars','revisions']);
+menuSection('Costs',['labor','cash-flow']);
+menuSection('Collaboration',['publish-report','activity']);
+const teamTool=document.createElement('button');
+teamTool.className='layer-control team-shortcut';
+teamTool.type='button';teamTool.textContent='Team Sync & approvals';
+teamTool.hidden=new URLSearchParams(location.search).get('sample')==='1';
+teamTool.onclick=()=>$('#team-button')?.click();
+toolList.append(teamTool);
+menuSection('Display',['#columns-open','date-sort','arrows','bar-labels','overlay','touch-edit']);
 function placeOptions(){
   if(!optionsMenu.matches(':popover-open'))return;
-  if(!positionPopover(optionsMenu,optionsButton,{align:'end',maxWidth:265,minWidth:265,maxHeight:480}))optionsMenu.hidePopover();
+  if(!positionPopover(optionsMenu,optionsButton,{align:'end',maxWidth:330,minWidth:Math.min(330,window.innerWidth-20),maxHeight:580}))optionsMenu.hidePopover();
 }
 optionsMenu.addEventListener('toggle',()=>{optionsButton.setAttribute('aria-expanded',optionsMenu.matches(':popover-open'));placeOptions();});
 optionsMenu.addEventListener('click',e=>{if(e.target.closest('button'))optionsMenu.hidePopover();});

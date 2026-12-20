@@ -25,6 +25,10 @@ function validSchedule(model) {
   if (!model.weekend.every(day => integerBetween(day, 0, 6)) ||
       new Set(model.weekend).size !== model.weekend.length) return false;
   if (!model.holidays.every(h => record(h) && validDay(h.date) && shortText(h.name, 300))) return false;
+  if (!optional(model.calendars, items => list(items,700) && items.every(c =>
+    record(c) && safeId(c.id) && shortText(c.name,300) && list(c.weekend,7) &&
+    c.weekend.every(d=>integerBetween(d,0,6)) && new Set(c.weekend).size===c.weekend.length &&
+    list(c.dates,2048) && c.dates.every(validDay) && optional(c.inherit,v=>typeof v==='boolean')))) return false;
   const levels = new Map();
   for (const task of model.tasks) {
     if (!record(task) || !safeId(task.id) || levels.has(task.id) ||
@@ -104,58 +108,105 @@ function author(request) {
   return request.headers.get("oai-authenticated-user-email")?.slice(0, 254) || "Team member";
 }
 
-async function latest(bucket, key, conflict = false) {
-  const obj = await bucket.get(key);
-  if (!obj) return error("room_not_found", 404);
-  if (conflict) return json({ ...(await obj.json()), error: "conflict" }, 409);
-  return new Response(obj.body, { headers });
+const roles=['owner','editor','reviewer','viewer'];
+const newKey=()=>crypto.randomUUID();
+function publicRoom(state,role){
+  if(!state.keys)return state;
+  const {room,version,updatedAt,updatedBy,status,audit,model,keys}=state;
+  const result={room,version,updatedAt,updatedBy,status,role};
+  if(role==='owner')result.invites={editor:keys.editor,reviewer:keys.reviewer,viewer:keys.viewer};
+  if(role!=='viewer')result.audit=audit;
+  if(role==='owner'||role==='editor')result.model=model;
+  else {
+    // Read-only clients only receive scheduling fields.
+    const {title,start,weekend,holidays,calendars,tasks}=model;
+    result.schedule={title,start,weekend,holidays:holidays.map(({date})=>({date})),
+      calendars:calendars?.map(({id,weekend,dates,inherit})=>({id,weekend,dates,inherit})),
+      tasks:tasks.map(({id,parent,phase,name,mode,manual,duration,progress,levelStart,startFloor,finishLimit,calendarId,deps})=>
+        ({id,parent,phase,name,mode,manual,duration,progress,levelStart,startFloor,finishLimit,calendarId,
+          deps:deps.map(d=>d.invalid===true?{invalid:true,token:'?'}:
+            {id:d.id,wbs:d.wbs,type:d.type,unit:d.unit,lag:d.lag})}))};
+  }
+  return result;
 }
-
-export async function roomRequest(request, env, url) {
-  const updatedBy = author(request);
-  if (!updatedBy) return error("sign_in_required", 401);
-  if (url.pathname === "/api/reports" || url.pathname.startsWith("/api/reports/")) return reportRequest(request, env, url);
-  const segments = url.pathname.split("/");
-  const creating = url.pathname === "/api/rooms";
-  const room = creating ? crypto.randomUUID() : segments[3];
-  if (!creating && (segments.length !== 4 || !ROOM_ID.test(room))) return error("room_not_found", 404);
-  const bucket = env.BUCKET;
-  if (!bucket) return error("storage_unavailable", 503);
-  const key = "schedules/" + room + ".json";
-  if (request.method === "GET" && !creating) {
-    if (url.searchParams.has("since")) {
-      const version = url.searchParams.get("since");
-      if (!/^\d{1,16}$/.test(version)) return error("invalid_version", 400);
-      const current = await bucket.head(key);
-      if (!current) return error("room_not_found", 404);
-      if (version === current.customMetadata.version) return new Response(null, { status: 204, headers });
-    }
-    return latest(bucket, key);
+function changedTasks(a,b){
+  const prior=new Map(a.map(t=>[t.id,JSON.stringify(t)]));
+  let count=0;
+  for(const t of b){
+    if(prior.get(t.id)!==JSON.stringify(t))count++;
+    prior.delete(t.id);
   }
-  if (request.method !== (creating ? "POST" : "PUT")) return error("method_not_allowed", 405);
-  const origin = request.headers.get("origin");
-  if ((origin && origin !== url.origin) || request.headers.get("sec-fetch-site") === "cross-site")
-    return error("wrong_origin", 403);
-  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
-    return error("json_required", 415);
-  const input = await readBody(request);
-  if (input.error) return input.error;
-  const { model, version } = input.body;
-  if (!creating && !integerBetween(version, 1, Number.MAX_SAFE_INTEGER - 1)) return error("invalid_version", 400);
-  let condition = { etagDoesNotMatch: "*" };
-  if (!creating) {
-    const current = await bucket.head(key);
-    if (!current) return error("room_not_found", 404);
-    if (Number(current.customMetadata.version) !== version) return latest(bucket, key, true);
-    condition = { etagMatches: current.etag };
+  return count+prior.size;
+}
+export async function roomRequest(request,env,url){
+  const authorName=author(request);
+  if(!authorName)return error('sign_in_required',401);
+  if(url.pathname==='/api/reports'||url.pathname.startsWith('/api/reports/'))return reportRequest(request,env,url);
+  const creating=url.pathname==='/api/rooms';
+  const room=creating?newKey():url.pathname.split('/')[3];
+  if(!creating&&(!ROOM_ID.test(room)||url.pathname!=='/api/rooms/'+room))return error('room_not_found',404);
+  const bucket=env.BUCKET;
+  if(!bucket)return error('storage_unavailable',503);
+  const key='schedules/'+room+'.json';
+  const current=creating?null:await bucket.get(key);
+  if(!creating&&!current)return error('room_not_found',404);
+  const last=current?await current.json():null;
+  const role=creating?'owner':last.keys?roles.find(r=>last.keys[r]===request.headers.get('x-room-key')):'legacy';
+  if(!role)return error('access_denied',403);
+  if(!creating&&request.method==='GET'){
+    if(url.searchParams.get('since')===String(last.version))return new Response(null,{status:204,headers});
+    return json(publicRoom(last,role));
   }
-  const state = { room, version: creating ? 1 : version + 1, updatedAt: new Date().toISOString(), updatedBy };
-  const stored = await bucket.put(key, JSON.stringify({ ...state, model }), {
-    onlyIf: condition, customMetadata: { version: String(state.version) },
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  if(request.method!==(creating?'POST':'PUT'))return error('method_not_allowed',405);
+  const origin=request.headers.get('origin');
+  if((origin&&origin!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site')return error('wrong_origin',403);
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return error('json_required',415);
+  const input=await readBody(request,record);
+  if(input.error)return input.error;
+  const {model,version,action='save',note='',target}=input.body;
+  if(!shortText(note,400))return error('invalid_note',400);
+  const edit=['owner','editor','legacy'].includes(role);
+  if(action==='save'){
+    if(!edit)return error('access_denied',403);
+    if(!validSchedule(model)||model.cashEntries!=null)return error('invalid_model',400);
+  }else{
+    if(creating||!last.keys)return error('access_denied',403);
+    if(action==='submit'){
+      if(!edit||!['Draft','Changes requested'].includes(last.status))return error('access_denied',403);
+    }else if(action==='approve'||action==='return'){
+      if(role!=='reviewer'||last.status!=='In review')return error('access_denied',403);
+      if(action==='return'&&!note.trim())return error('note_required',400);
+    }else if(action==='rotate'){
+      if(role!=='owner'||!roles.slice(1).includes(target))return error('access_denied',403);
+    }else return error('invalid_action',400);
+  }
+  if(!creating&&version!==last.version)return json({...publicRoom(last,role),error:'conflict'},409);
+  const updatedAt=new Date().toISOString();
+  const state={room,version:creating?1:version+1,updatedAt,updatedBy:role==='legacy'?authorName:role,
+    model:action==='save'?model:last.model};
+  if(role!=='legacy'){
+    state.keys=creating?Object.fromEntries(roles.map(r=>[r,newKey()])):last.keys;
+    if(action==='rotate')state.keys[target]=newKey();
+    state.status=action==='rotate'?last.status:({save:'Draft',submit:'In review',approve:'Approved',return:'Changes requested'})[action];
+    const event={version:state.version,at:updatedAt,role,action:creating?'create':action,status:state.status,note:note.trim()};
+    if(action==='rotate')event.target=target;
+    if(action==='save'&&!creating)event.changed=changedTasks(last.model.tasks,model.tasks);
+    state.audit=[...(last?.audit??[]).slice(-99),event];
+  }
+  const stored=await bucket.put(key,JSON.stringify(state),{
+    onlyIf:creating?{etagDoesNotMatch:'*'}:{etagMatches:current.etag},
+    customMetadata:{version:String(state.version)},httpMetadata:{contentType:'application/json; charset=utf-8'}
   });
-  if (!stored) return creating ? error("room_create_retry", 503) : latest(bucket, key, true);
-  return json(state, creating ? 201 : 200);
+  if(!stored){
+    if(creating)return error('room_create_retry',503);
+    const fresh=await (await bucket.get(key)).json();
+    if(fresh.keys&&fresh.keys[role]!==request.headers.get('x-room-key'))return error('access_denied',403);
+    return json({...publicRoom(fresh,role),error:'conflict'},409);
+  }
+  const result=publicRoom(state,role);
+  delete result.model;
+  if(creating)result.ownerKey=state.keys.owner;
+  return json(result,creating?201:200);
 }
 
 function reportRow(row) {
