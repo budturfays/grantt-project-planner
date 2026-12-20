@@ -14,6 +14,7 @@ import {mountScenario} from './scenario.mjs';
 import {mountLaborReport} from './labor-report.mjs';
 import {openControls} from './project-controls.mjs';
 import {editCalendars} from './task-calendars.mjs';
+import {openCash} from './cash-flow.mjs';
 import {mountColumns} from './column-picker.mjs';
 import {overlaySVG,bindOverlay} from './schedule-overlay.mjs';
 import {mountRevisions,upgradeRevisions} from './revisions.mjs';
@@ -39,6 +40,10 @@ taskCalendarButton.dataset.act='task-calendars';
 taskCalendarButton.textContent='Task calendars & limits';
 optionsMenu.querySelector('[data-act=labor]').before(taskCalendarButton);
 optionsMenu.querySelector('[data-act=labor]').before(controlsButton);
+const cashButton=controlsButton.cloneNode(false);
+cashButton.dataset.act='cash-flow';
+cashButton.textContent='Cost & Cash Flow';
+controlsButton.after(cashButton);
 function placeOptions(){
   if(!optionsMenu.matches(':popover-open'))return;
   if(!positionPopover(optionsMenu,optionsButton,{align:'end',maxWidth:265,minWidth:265,maxHeight:480}))optionsMenu.hidePopover();
@@ -1481,6 +1486,16 @@ document.addEventListener('click',event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
+    case 'cash-flow':{
+      if(!loaded||busy||scenario.active()){toast('Finish loading or exit What-if first.',true);break;}
+      if(team?.active()){toast('Cost & Cash Flow is available in your personal plan.',true);break;}
+      const source=model;
+      openCash(model,plan,selected,samplePreview,(before,next)=>{
+        if(source!==model||team?.active()||busy||(model.cashEntries??before)!==before)return false;
+        model.cashEntries=next;persist();return true;
+      });
+      break;
+    }
     case 'project-controls':
       if(scenario.active()){toast('Apply or discard What-if first.',true);break;}
       openControls(model,plan,pathAnalysis,today(),(source,signature,tasks)=>{
@@ -1728,7 +1743,11 @@ function restorePersonal(){
   selected=model.tasks[0]?.id;origin=initialDate();collapsed.clear();query='';$('#search').value='';
   render();
 }
-if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:()=>model,applyModel:useRoomModel,restoreLocal:restorePersonal,
+function teamSchedule(){
+  const {cashEntries,...schedule}=model;
+  return schedule;
+}
+if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,
   canApply:()=>!scenario.active()&&renameForm.hidden&&!grid.querySelector('.cell-input')&&!busy&&!board.classList.contains('dragging-bar')&&!document.querySelector('dialog[open]:not(#team-dialog):not(.docked)')});
 
 if(draftId){
