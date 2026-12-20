@@ -1,4 +1,3 @@
-import {day, iso, monday, newTask} from './schedule.mjs';
 import {planningDialog} from './planning-dialog.mjs';
 
 const savedKey='schedule.savedViews.v1';
@@ -58,59 +57,4 @@ export function mountSavedViews({read,apply}) {
   return ()=>{options();density.value=read().density;message.textContent='';dialog.showModal();};
 }
 
-const templates={
-  duct:['Ductwork installation',[
-    ['Engineering & approval',[['Site survey and coordination',2],['Shop drawing submission',3],['Shop drawing approval',3]]],
-    ['Fabrication & installation',[['Fabricate ductwork',6],['Factory QC release',0],['Deliver ductwork to site',1],['Install supports and ductwork',8]]],
-    ['Testing & handover',[['Duct leakage test',2],['Air balancing (TAB)',3],['Inspection and handover',0]]]
-  ]],
-  piping:['Piping installation',[
-    ['Engineering & procurement',[['Verify routes and tie-ins',2],['Approve drawings and materials',4],['Procure pipes and fittings',7]]],
-    ['Fabrication & installation',[['Prefabricate pipe spools',5],['Install supports and mains',5],['Install branches and valves',4]]],
-    ['Testing & handover',[['Pressure test',2],['Flushing and commissioning',2],['System handover',0]]]
-  ]],
-  commissioning:['Testing & commissioning',[
-    ['Readiness',[['Confirm approved test procedures',2],['Pre-commissioning inspection',2],['Release for testing',0]]],
-    ['Testing',[['Functional tests',4],['Measure and balance',3],['Close punch list',3]]],
-    ['Handover',[['Submit test records and O&M manuals',2],['Client witness and acceptance',0]]]
-  ]]
-};
-export function mountTemplates({now,apply}) {
-  const dialog=planningDialog('project-templates','New from template',
-    '<form class="planning-form" id="template-form"><label>Template<select name="template">'+
-    Object.entries(templates).map(([id,[label]])=>'<option value="'+id+'">'+label+'</option>').join('')+
-    '</select></label><label>Project title<input name="title" maxlength="180" required></label>'+
-    '<label>Project start<input name="start" type="date" min="1901-01-01" max="2199-12-31" required></label>'+
-    '</form><div id="template-summary"></div>'+
-    '<p class="planning-caption">ระยะเวลาในแม่แบบเป็นวันปฏิทิน งานถัดไปเริ่มตามความสัมพันธ์ FS และปฏิทินทำงาน</p>',
-    '<button type="submit" form="template-form" class="button primary">Create schedule</button>');
-  const form=dialog.querySelector('form#template-form'),input=form.elements;
-  const preview=()=>{
-    const [title,phases]=templates[input.template.value];
-    input.title.value=title;
-    dialog.querySelector('#template-summary').innerHTML=phases.map(([phase,items])=>
-      '<section><h3>'+phase+'</h3><ol>'+items.map(([name,days])=>
-        '<li>'+name+' <small>· '+(days?days+' d':'Milestone')+'</small></li>').join('')+'</ol></section>').join('');
-  };
-  input.template.onchange=preview;
-  form.onsubmit=event=>{
-    event.preventDefault();
-    const start=day(input.start.value),title=input.title.value.trim();
-    if(!title||start==null)return;
-    const tasks=[];
-    let previous=null;
-    for(const [name,items] of templates[input.template.value][1]) {
-      const phase={...newTask(null,true),name};
-      tasks.push(phase);
-      for(const [name,duration] of items) {
-        const task={...newTask(phase.id),name,duration,mode:'Auto',manual:null,
-          deps:previous?[{id:previous.id,type:'FS',lag:0}]:[]};
-        tasks.push(task);
-        previous=task;
-      }
-    }
-    dialog.close();
-    apply({title,start,weekend:[0,6],holidays:[],tasks,blank:true,file:'',sheet:''},monday(start));
-  };
-  return ()=>{input.start.value=iso(now);preview();dialog.showModal();};
-}
+export {mountTemplates} from './template-library.mjs';
