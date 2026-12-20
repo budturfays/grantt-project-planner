@@ -1,0 +1,62 @@
+#field-center{width:min(970px,97vw);max-width:97vw;max-height:94dvh;color:#18304b}
+#field-center .dialog-body{display:block;min-height:0;overflow:auto;padding:0 20px 20px}
+#field-center nav{display:flex;overflow:auto;gap:14px;background:white;position:sticky;top:0;z-index:2;border-bottom:1px solid #dce3eb}
+#field-center nav button{flex:none;min-height:42px;font-size:13px;border:0;border-radius:0;padding:0 2px;background:none;box-shadow:none;color:#53647b;border-bottom:2px solid transparent}
+#field-center nav button[aria-pressed=true]{border-color:#165dcb;color:#165dcb;font-weight:650}
+#field-center .planning-footer,#field-center [data-buttons],.field-form,.field-links,.field-title{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#field-center .planning-footer{justify-content:space-between;font-size:13px}
+.field-logo{position:relative;cursor:pointer;color:#20589c;padding:6px;overflow:hidden}
+.field-logo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.field-title{margin:16px 0;font-size:17px;overflow-wrap:anywhere}
+.field-title img{max-width:108px;max-height:48px}
+:is(#field-center,#desk-print) small{display:block;color:#596e89;font-size:12px;font-weight:400;margin-top:3px}
+.field-stats{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid #d8e2ed;margin:14px 0;gap:12px;padding:14px 0;color:#596e89;font-size:13px}
+.field-stats strong{display:block;color:#112947;font-size:19px;margin-top:5px;font-variant-numeric:tabular-nums}
+.field-note{font-size:13px;color:#465e7c;line-height:1.55;margin:12px 0}
+:is(#field-center,#desk-print) h3{font-size:15px;margin:20px 0 10px}
+.field-table{overflow:auto}
+:is(#field-center,#desk-print) table{width:100%;min-width:0;border-collapse:collapse;font-size:13px}
+:is(#field-center,#desk-print) :is(th,td){text-align:left;padding:9px;border-bottom:1px solid #dfe6ee;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+:is(#field-center,#desk-print) th{background:#f2f6fa;color:#40556d}
+:is(#field-center,#desk-print) td:first-child{white-space:normal;min-width:135px;overflow-wrap:anywhere}
+#field-center :is(input,select):not([type=file]){border:1px solid #c6d3e3;border-radius:5px;padding:6px;color:#173254;min-width:0;background:white;font:inherit}
+#field-center input[type=number]{width:76px;text-align:right}
+.field-progress,.field-mat{display:grid;align-items:center;gap:8px;border-top:1px solid #e2e8ef;padding:9px 0;font-size:14px;overflow-wrap:anywhere}
+.field-progress{grid-template-columns:1fr auto auto}
+.field-mat{grid-template-columns:1fr 1fr 128px 155px}
+.field-mat strong{font-weight:500}
+.field-bars{display:flex;align-items:end;overflow:auto;gap:4px;font-size:11px;text-align:center;padding:8px 0;color:#425977}
+.field-bars div{flex:1;min-width:36px}
+.field-bars i{display:block;background:#3575bc;margin:4px auto;width:72%;border-radius:2px 2px 0 0}
+.field-bars i.hot{background:#c35a26}
+:is(#field-center,#desk-print) .risk{color:#b53a1d!important}
+:is(#field-center,#desk-print) .good{color:#027662}
+#desk-print{display:none}
+#field-center .desk-nav{display:none}
+@media(max-width:680px){
+ #field-center nav{display:none}
+ #field-center .desk-nav{display:block;position:sticky;top:0;z-index:2;width:100%;margin:8px 0}
+ #field-center .field-table :is(table,tbody){display:block}
+ #field-center thead{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+ #field-center tbody tr{display:flex;flex-wrap:wrap;gap:6px 13px;padding:10px 0;border-top:1px solid #dfe6ee}
+ #field-center tbody td{border:0;padding:0;font-size:13px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+ #field-center tbody td:first-child{width:100%;font-weight:600;font-size:14px}
+ #field-center tbody td:not(:first-child)::before{content:attr(data-column);display:block;font-size:11px;color:#546b83;margin-bottom:2px}
+ #field-center .dialog-body{padding:0 12px 12px}
+ #field-center .dialog-head,#field-center .planning-footer{padding:10px 12px}
+ #field-center .field-stats{grid-template-columns:1fr 1fr}
+ #field-center .field-mat{grid-template-columns:1fr 1fr}
+ #field-center .field-mat :is(strong,input:first-of-type){grid-column:1/-1}
+ #field-center :is(input,select){font-size:16px!important}
+ #field-center .field-links{gap:4px}
+ #field-center .field-links button{font-size:12px;padding:6px}
+}
+@media print{
+ body:has(#desk-print)>:not(#desk-print){display:none!important}
+ html:has(#desk-print),body:has(#desk-print){display:block!important;height:auto!important;overflow:visible!important;background:white!important;margin:0!important;padding:0!important}
+ #desk-print{display:block;color:#142c46;print-color-adjust:exact}
+ #desk-print .field-table{overflow:visible}
+ #desk-print tr,#desk-print .field-bars{break-inside:avoid}
+ #desk-print .field-bars div{min-width:0;font-size:8px}
+ #desk-print :is(th,td){white-space:normal;font-size:10px;padding:6px}
+}

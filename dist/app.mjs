@@ -13,6 +13,10 @@ import {openVariance,planningDialog} from './planning-dialog.mjs';
 import {mountScenario} from './scenario.mjs';
 import {mountLaborReport} from './labor-report.mjs';
 import {openControls} from './project-controls.mjs';
+import {openField} from './field-center.mjs';
+const deskStyle=document.createElement('link');
+deskStyle.rel='stylesheet';deskStyle.href=new URL('./field-center.css',import.meta.url);
+document.head.append(deskStyle);
 import {editCalendars} from './task-calendars.mjs';
 import {openCash} from './cash-flow.mjs';
 import {mountColumns} from './column-picker.mjs';
@@ -54,6 +58,11 @@ function menuSection(label,keys){
     if(node)toolList.append(node);
   }
 }
+const deskButton=document.createElement('button');
+deskButton.className='layer-control team-shortcut';
+deskButton.textContent='Project desk';
+deskButton.onclick=()=>showDesk('overview');
+toolList.append(deskButton);
 menuSection('Planning',['project-controls','calendar','task-calendars','revisions']);
 menuSection('Costs',['labor','cash-flow']);
 menuSection('Collaboration',['publish-report','activity']);
@@ -547,13 +556,50 @@ function restoreEdit(redo){
   render(selected);persist();rowElement(selected)?.scrollIntoView({block:'nearest'});
   toast(redo?'ทำซ้ำการแก้ไขแล้ว':'ย้อนการแก้ไขแล้ว');
 }
+const backupKey='history:'+documentKey+':';
+function saveWithBackup(){
+  const current={model,archive};
+  return dbRun('readwrite',store=>{
+    const old=store.get(documentKey),cursor=store.get(backupKey);
+    cursor.onsuccess=()=>{
+      if(!old.result?.model)return;
+      const index=cursor.result??0;
+      store.put({...old.result,at:Date.now()},backupKey+index);
+      store.put((index+1)%8,backupKey);
+    };
+    return store.put(current,documentKey);
+  });
+}
+function showDesk(tab){
+  if(busy||!loaded||document.querySelector('dialog:modal'))return;
+  if(scenario.active())return toast('Apply or discard What-if first.',true);
+  const source=model,signature=JSON.stringify(model);
+  const unchanged=()=>source===model&&!busy&&!scenario.active()&&JSON.stringify(model)===signature;
+  const local=()=>db&&!samplePreview&&!team?.active();
+  openField({model,plan,path:pathAnalysis,baseline:revisions.baseline(),tab,
+    apply(tasks){
+      if(!unchanged())return false;
+      model.tasks=tasks;render();persist();toast(samplePreview?'Preview updated':'Plan updated');return true;
+    },
+    history:local()?async()=> (await dbRun('readonly',s=>s.getAll(IDBKeyRange.bound(backupKey+'0',backupKey+'7')))).sort((a,b)=>b.at-a.at):null,
+    restore(b){
+      if(!local()||!unchanged())return false;
+      if(taskDialog.open)taskDialog.close();
+      model=b.model;archive=b.archive;selected=model.tasks[0]?.id;origin=initialDate();
+      query='';$('#search').value='';boardFilter='all';traceId=null;collapsed.clear();
+      board.scrollLeft=board.scrollTop=0;render();persist();toast('Backup restored');return true;
+    }});
+}
 async function persist() {
   captureEdit();recordChanges(model);
   if(samplePreview)return;
   if(team?.active()){team.changed();return;}
   if(!db){toast('บันทึกในเบราว์เซอร์ไม่ได้ กรุณา Export ก่อนปิดหน้า',true);return;}
   try {
-    await dbRun('readwrite',store=>store.put({model,archive},documentKey));
+    try{await saveWithBackup()}catch{
+      await dbRun('readwrite',store=>store.put({model,archive},documentKey));
+      toast('Saved without backup. Check browser storage.',true);
+    }
 
   } catch {
     toast('เบราว์เซอร์บันทึกข้อมูลไม่ได้ กรุณา Export ก่อนปิดหน้า',true);
@@ -1790,6 +1836,10 @@ document.addEventListener('keydown',event=>{
   }
   if(event.ctrlKey||event.metaKey||event.altKey||event.defaultPrevented||document.querySelector('dialog:modal')||
     event.target.closest('input,textarea,select,[contenteditable],.ant-dropdown,[popover]:popover-open'))return;
+  const deskKey={d:'overview',u:'update',m:'crew',l:'ahead','?':'keys'}[key];
+  if(deskKey&&!event.isComposing&&!event.target.closest('.sheet-body')&&!document.querySelector('dialog[open]')){
+    event.preventDefault();showDesk(deskKey);return;
+  }
   if(key==='w'){event.preventDefault();beginScenario();}
   if(key==='t'&&view!=='list'){event.preventDefault();action('today').click();}
   if(['arrowleft','arrowright'].includes(key)&&!event.target.closest('.sheet-body')&&view!=='list'&&event.target.closest('.workspace')){
