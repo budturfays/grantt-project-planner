@@ -26,22 +26,36 @@ export function mountColumns({button,dialog,render,getView}){
   function fields(view){
     const saved=preferences[view];
     const keys=Array.isArray(saved)?saved:defaults(view);
-    return definitions.filter(([id])=>id==='task'||keys.includes(id));
+    const order=preferences[view+'Order']||[];
+    const rank=id=>id==='wbs'?-2:id==='task'?-1:order.includes(id)?order.indexOf(id):100;
+    return definitions.filter(([id])=>id==='task'||keys.includes(id)).sort(([a],[b])=>rank(a)-rank(b));
   }
+  const freeze=document.createElement('select');
+  freeze.setAttribute('aria-label','Freeze columns');
+  freeze.innerHTML='<option value="auto">WBS + Task</option><option value="wbs">WBS</option><option value="none">None</option>';
+  const label=document.createElement('label');
+  label.className='field column-preset';label.append('Freeze in Split ',freeze);
+  dialog.querySelector('.field-options').before(label);
+  const pin=()=>preferences[getView()+'Freeze']||'auto';
+  freeze.onchange=e=>{e.stopPropagation();preferences[getView()+'Freeze']=freeze.value;save();};
   function refresh(){
+    freeze.value=pin();
     const view=getView(),active=new Set(fields(view).map(f=>f[0]));
     dialog.querySelector('p').textContent='เลือกคอลัมน์สำหรับ '+(view==='gantt'?'Gantt':'Task List')+' ระบบจะจำมุมมองนี้บนอุปกรณ์ของคุณ';
     dialog.querySelector('.field-options').innerHTML=definitions.map(([id,label])=>'<label><input type="checkbox" value="'+id+'" '+(active.has(id)?'checked ':'')+(id==='task'?'disabled':'')+'>'+label+'</label>').join('');
   }
   const save=()=>{try{localStorage.setItem(storage,JSON.stringify(preferences));}catch{}render();refresh();};
   button.onclick=()=>{refresh();dialog.showModal();};
-  dialog.onchange=()=>{preferences[getView()]=[...dialog.querySelectorAll('input:checked')].map(c=>c.value);save();};
+  dialog.onchange=()=>{if(!ev.target.matches('.field-options input'))return;preferences[getView()]=[...dialog.querySelectorAll('input:checked')].map(c=>c.value);save();};
   const presets={Planning:['wbs','task','start','end','milestone','duration','dep','float'],Progress:['wbs','task','start','end','milestone','progress','lead'],Compare:['wbs','task','start','end','progress','baseStart','baseEnd','deltaStart','deltaEnd','deltaProgress']};
   dialog.querySelector('[data-presets]').onchange=ev=>{
     const preset=presets[ev.target.value],view=getView();
     if(preset){preferences[view]=view==='list'?preset:preset.filter(key=>key!=='milestone');save();ev.target.value='';}
   };
-  dialog.querySelector('[data-reset]').onclick=()=>{delete preferences[getView()];save();};
+  dialog.querySelector('[data-reset]').onclick=()=>{
+    for(const suffix of ['','Order','Freeze','Fit'])delete preferences[getView()+suffix];
+    save();
+  };
   function size(rows,view,grid,board,depValue,compactMobile=false){
     const visible=fields(view), widths=new Map(visible.map(([id,,min])=>[id,min]));
     const widest=(fn)=>rows.reduce((max,r)=>Math.max(max,fn(r)),0);
@@ -60,6 +74,8 @@ export function mountColumns({button,dialog,render,getView}){
       const available=board.clientWidth-(widths.get('wbs')??0)-dates-2;
       widths.set('task',Math.max(140,Math.min(available,Math.max(194,target))));
     }
+    const fit=preferences[view+'Fit']||{};
+    for(const key of widths.keys())if(fit[key])widths.set(key,fit[key]);
     const spec=[...widths.values()],width=spec.reduce((a,b)=>a+b,0);
     grid.style.setProperty('--fields',spec.map(n=>n+'px').join(' '));
     grid.style.setProperty('--list-fields',spec.map(n=>n+'px').join(' '));
@@ -70,5 +86,37 @@ export function mountColumns({button,dialog,render,getView}){
     preferences[view]=definitions.filter(([key])=>key==='task'||keys.includes(key)).map(([key])=>key);
     try {localStorage.setItem(storage,JSON.stringify(preferences));}catch{}
   }
-  return {fields,size,setFields,available:()=>definitions};
+  const fittedTask=()=>!!preferences[getView()+'Fit']?.task;
+  function bind(grid){
+    let source;
+    const locked=id=>id==='wbs'||id==='task';
+    for(const cell of grid.querySelectorAll('.sheet-head [data-column]')){
+      const key=cell.dataset.column;
+      cell.title='Double-click to fit width'+(locked(key)?'':' · Drag to reorder');
+      cell.ondblclick=e=>{
+        e.preventDefault();
+        const fit=preferences[getView()+'Fit']??={};
+        let width=40;
+        for(const el of [cell,...grid.querySelectorAll('[data-field="'+key+'"]')]){
+          const indent=key==='task'?parseFloat(getComputedStyle(el).paddingLeft)||0:0;
+          width=Math.max(width,pixels(el.textContent.trim())+24+(key==='task'?indent+56:0));
+        }
+        fit[key]=Math.min(900,width);save();
+      };
+      if(locked(key))continue;
+      cell.draggable=true;
+      cell.ondragstart=e=>{source=key;e.dataTransfer.effectAllowed='move';};
+      cell.ondragend=()=>{source=null;};
+      cell.ondragover=e=>{if(source)e.preventDefault();};
+      cell.ondrop=e=>{
+        if(!source||source===key)return;
+        e.preventDefault();
+        const ids=fields(getView()).map(([id])=>id);
+        const dest=ids.indexOf(key);
+        ids.splice(ids.indexOf(source),1);ids.splice(dest,0,source);
+        preferences[getView()+'Order']=ids;source=null;save();
+      };
+    }
+  }
+  return {fields,size,setFields,available:()=>definitions,bind,pin,fittedTask};
 }

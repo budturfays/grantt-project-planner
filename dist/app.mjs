@@ -22,6 +22,7 @@ deskStyle.rel='stylesheet';deskStyle.href=new URL('./field-center.css',import.me
 document.head.append(deskStyle);
 import {editCalendars} from './task-calendars.mjs';
 import {openCash} from './cash-flow.mjs';
+import {mountDeskTools} from './desk-tools.mjs';
 import {mountColumns} from './column-picker.mjs';
 import {overlaySVG,bindOverlay} from './schedule-overlay.mjs';
 import {mountRevisions,upgradeRevisions} from './revisions.mjs';
@@ -568,9 +569,13 @@ function dbRun(mode,operation) {
 }
 const backward=[],forward=[];
 let historyModel,historyState;
+mountDeskTools({toolList,workspace,board,grid,setScheduleFocus,
+  title:()=>model.title,
+  steps:()=>scenario.active()?null:{backward,forward,current:historyState},
+  restore:restoreEdit});
 function snapshot(){
   const {activity,...data}=model;
-  return {data:JSON.stringify(data),selected};
+  return {data:JSON.stringify(data),selected,time:Date.now()};
 }
 function prepareHistory(){
   if(historyModel===model)return;
@@ -589,10 +594,10 @@ function captureEdit(){
   if(backward.length>30)backward.shift();
   historyState=next;forward.length=0;historyControls();
 }
-function restoreEdit(redo){
+function restoreEdit(redo,count=1){
   const from=redo?forward:backward,to=redo?backward:forward;
   if(!from.length)return;
-  to.push(historyState);historyState=from.pop();
+  while(count-->0&&from.length){to.push(historyState);historyState=from.pop();}
   const data=JSON.parse(historyState.data);
   for(const key of Object.keys(model))if(key!=='activity'&&!Object.hasOwn(data,key))delete model[key];
   Object.assign(model,data);
@@ -1052,13 +1057,15 @@ function render(focus=null) {
     if(view==='gantt'){
       const fields=grid.style.getPropertyValue('--fields').split(' ').map(parseFloat);
       const i=visibleFields.findIndex(([key])=>key==='task');
-      const original=fields[i];fields[i]=Math.max(115,original+leftWidth-natural);
+      const original=fields[i];fields[i]=columns.fittedTask()?original:Math.max(115,original+leftWidth-natural);
       grid.style.setProperty('--natural',(natural-original+fields[i])+'px');
       grid.style.setProperty('--fields',fields.map(n=>n+'px').join(' '));
     }
   }
   board.classList.toggle('unpin',view==='list');
+  grid.classList.remove('large-plan');
   grid.innerHTML=table;
+  columns.bind(grid);
   clearSheetSelection?.();
   updateHierarchyControls();
   const sheet=grid.querySelector('.sheet-body');
@@ -1067,13 +1074,20 @@ function render(focus=null) {
   const fieldWidths=grid.style.getPropertyValue('--fields').split(' ').map(parseFloat);
   const widthOf=key=>fieldWidths[visibleFields.findIndex(([id])=>id===key)]??0;
   const wbsWidth=widthOf('wbs');
-  const pinWbs=tableOverflow>0&&wbsWidth>0&&leftWidth-wbsWidth>=76;
-  const pinTask=tableOverflow>0&&leftWidth-widthOf('task')-(pinWbs?wbsWidth:0)>=76;
+  const pinWbs=columns.pin()!=='none'&&tableOverflow>0&&wbsWidth>0&&leftWidth-wbsWidth>=76;
+  const pinTask=columns.pin()==='auto'&&tableOverflow>0&&leftWidth-widthOf('task')-(pinWbs?wbsWidth:0)>=76;
   grid.classList.toggle('pin-wbs',pinWbs);grid.classList.toggle('pin-task',pinTask);
   grid.style.setProperty('--wbs-width',wbsWidth+'px');
   grid.style.setProperty('--pin-wbs',pinWbs?wbsWidth+'px':'0px');
   grid.style.setProperty('--pinned-width',(pinWbs?wbsWidth:0)+(pinTask?widthOf('task'):0)+'px');
   redrawChart(rows,leftWidth);
+  if(rows.length>=200){
+    const cells=[...grid.querySelectorAll('.sheet-row')];
+    const bars=grid.querySelectorAll('.chart-row');
+    const heights=cells.map((el,i)=>bars[i]?.style.height||el.getBoundingClientRect().height+'px');
+    cells.forEach((el,i)=>el.style.setProperty('--measured-row',heights[i]));
+  }
+  grid.classList.toggle('large-plan',rows.length>=200);
   board.scrollLeft=scrollX>previousOverflow?scrollX-previousOverflow+tableOverflow:Math.min(scrollX,tableOverflow);
   board.scrollTop=scrollY;
   syncSharedScroll();

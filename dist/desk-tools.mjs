@@ -1,0 +1,133 @@
+import {planningDialog} from './planning-dialog.mjs';
+
+const style=document.createElement('link');
+style.rel='stylesheet';
+style.href=new URL('./desk-tools.css',import.meta.url);
+document.head.append(style);
+
+export function mountDeskTools({toolList,workspace,board,grid,setScheduleFocus,title,steps,restore}){
+  const root=document.documentElement;
+  const get=key=>{try{return localStorage.getItem('desk-'+key)==='1';}catch{return false;}};
+  const save=(key,value)=>{try{localStorage.setItem('desk-'+key,value?'1':'0');}catch{}};
+  const button=(label,run,parent=toolList)=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=label;b.onclick=run;b.className='layer-control';parent.append(b);
+    return b;
+  };
+  let presenting=false,focused;
+  const bar=document.createElement('div');
+  bar.id='show-bar';workspace.append(bar);
+  const name=document.createElement('strong');bar.append(name);
+  function present(){
+    if(document.querySelector('#task-dialog[open]')){
+      const message=planningDialog('show-notice',thai?'นำเสนอ':'Presentation',thai?'กรุณาปิดรายละเอียดงานก่อนนำเสนอ':'Close Task Details before presenting.');
+      message.onclose=()=>message.remove();message.showModal();return;
+    }
+    focused=workspace.classList.contains('focused');
+    presenting=true;
+    name.textContent=title();
+    setScheduleFocus(true);
+    grid.inert=true;
+    workspace.classList.add('show-plan');
+    exit.focus({preventScroll:true});
+    window.dispatchEvent(new Event('resize'));
+  }
+  function leave(){
+    presenting=false;grid.inert=false;
+    workspace.classList.remove('show-plan');
+    setScheduleFocus(focused);
+    window.dispatchEvent(new Event('resize'));
+    document.querySelector('#schedule-options')?.focus({preventScroll:true});
+  }
+  const exit=button('Exit',leave,bar);
+  function history(){
+    const data=steps();
+    const dialog=planningDialog('edit-steps',thai?'ย้อนกลับ / ทำซ้ำ':'Undo / Redo','');
+    const body=dialog.querySelector('.dialog-body');
+    if(!data)body.textContent=thai?'ใช้หรือยกเลิกแผนจำลองก่อน':'Apply or discard What-if first.';
+    else if(!data.backward.length&&!data.forward.length)body.textContent=thai?'ยังไม่มีการแก้ไขในรอบนี้':'No edits in this session.';
+    else {
+      const list=(items,redo)=>items.slice().reverse().forEach((entry,i)=>{
+        const model=JSON.parse(entry.data);
+        const task=model.tasks.find(t=>t.id===entry.selected);
+        const time=entry.time?new Date(entry.time).toLocaleTimeString():'';
+        button([redo?'Redo':'Undo',i+1,'·',time,'·',task?.name||model.title,'·',model.tasks.length+' tasks'].join(' '),()=>{
+          dialog.close();
+          if(steps()?.current===data.current)restore(redo,i+1);
+        },body);
+      });
+      list(data.backward,false);list(data.forward,true);
+    }
+    dialog.onclose=()=>dialog.remove();dialog.showModal();
+  }
+  function palette(){
+    const dialog=planningDialog('desk-search',thai?'ค้นหาคำสั่ง':'Commands',
+      '<input type="search" autofocus aria-label="Search commands" placeholder="Search / ค้นหา"><div data-results></div>');
+    const input=dialog.querySelector('input'),results=dialog.querySelector('[data-results]');
+    const commands=[...new Set([...workspace.querySelectorAll('.view,[data-act="today"],[data-act="fit-project"],[data-act="fit-phase"],[data-act="phase"],[data-act="critical"],.board-filters button'),...toolList.querySelectorAll('button')])];
+    function filter(){
+      results.replaceChildren();
+      for(const el of commands){
+        const text=el.textContent.trim();
+        const terms=[text,english[text],labels[text]].join(' ').toLowerCase();
+        if(!text||el===search||el.disabled||!terms.includes(input.value.trim().toLowerCase()))continue;
+        button(text,()=>{dialog.close();el.click();},results);
+      }
+      if(!results.children.length)results.textContent=thai?'ไม่พบคำสั่ง':'No matches';
+    }
+    input.oninput=filter;filter();
+    dialog.onkeydown=e=>{
+      if(e.key==='Enter'&&e.target===input){e.preventDefault();results.firstElementChild?.click();}
+      if(['ArrowUp','ArrowDown'].includes(e.key)){
+        e.preventDefault();
+        const items=[input,...results.children];
+        items[(items.indexOf(e.target)+(e.key==='ArrowUp'?-1:1)+items.length)%items.length].focus();
+      }
+    };
+    dialog.onclose=()=>dialog.remove();dialog.showModal();
+  }
+  const search=button('Commands · Ctrl K',palette);
+  button('Undo / Redo',history);
+  button('Presentation',present);
+  const dark=button('Dark mode',()=>theme(!root.classList.contains('desk-dark')));
+  function theme(on){
+    root.classList.toggle('desk-dark',on);dark.setAttribute('aria-pressed',String(on));save('dark',on);
+  }
+  theme(get('dark'));
+  const labels={'Split':'แบ่งจอ','Grid':'ตาราง','Timeline':'เส้นเวลา','Today':'วันนี้','Add Phase':'เพิ่มช่วงงาน','Critical Path':'เส้นทางวิกฤต','All tasks':'งานทั้งหมด','Next 14 days':'14 วันถัดไป','Overdue':'เกินกำหนด','Critical':'งานวิกฤต','Milestones':'จุดสำคัญ','Views':'มุมมอง','Trace':'ติดตาม','What-if':'จำลอง','Columns':'คอลัมน์','Fit Phase':'พอดีช่วงงาน','Fit Project':'พอดีโครงการ','Presentation':'นำเสนอ','Exit':'ออก','Dark mode':'โหมดมืด','Undo / Redo':'ย้อนกลับ / ทำซ้ำ','Commands · Ctrl K':'คำสั่ง · Ctrl K','History':'ประวัติ','Project desk':'ภาพรวมโครงการ','Calendar':'ปฏิทิน','Sort by date':'เรียงตามวันที่','Planning':'วางแผน','Costs':'ค่าใช้จ่าย','Display':'การแสดงผล','Collaboration':'การทำงานร่วมกัน','Task':'งาน','Start':'เริ่ม','End':'สิ้นสุด','Predecessor':'งานก่อนหน้า','Cal. Days':'วันปฏิทิน','Total Float':'เวลาสำรอง','Priority':'ความสำคัญ','Assignees':'ผู้รับผิดชอบ'};
+  Object.assign(labels,{
+    'AI Planning Assistant':'ผู้ช่วยวางแผน AI','Project library':'คลังโครงการ','Chart colors':'สีกราฟ','Project Controls':'ควบคุมโครงการ',
+    'Work Calendar':'ปฏิทินทำงาน','Task calendars & limits':'ปฏิทินและข้อจำกัดงาน','Revisions':'ฉบับแก้ไข','Schedule check':'ตรวจแผน',
+    'Time & Cost':'เวลาและต้นทุน','Cost & Cash Flow':'ต้นทุนและกระแสเงินสด','Share report':'แชร์รายงาน','Team Sync & approvals':'ซิงก์ทีมและอนุมัติ',
+    'Dependencies':'ความสัมพันธ์งาน','Bar labels':'ชื่อบนแถบงาน','S-Curve overlay':'แสดง S-Curve','Touch edit':'แก้ไขด้วยการสัมผัส',
+    'Milestone':'จุดสำคัญงาน','% Done':'% สำเร็จ','Work Days':'วันทำงาน','Start Mode':'โหมดเริ่ม','Lead':'หัวหน้า','Est. Hours':'ชั่วโมงประมาณการ',
+    'Baseline Start':'เริ่มตามแผนเดิม','Baseline Finish':'จบตามแผนเดิม','Baseline Duration':'ระยะเวลาเดิม','Baseline % Done':'% ตามแผนเดิม',
+    'Δ Start':'Δ เริ่ม','Δ Finish':'Δ สิ้นสุด','Δ Duration':'Δ ระยะเวลา','Δ Progress':'Δ ความคืบหน้า'
+  });
+  const english=Object.fromEntries(Object.entries(labels).map(([a,b])=>[b,a]));
+  let thai=get('thai');
+  const language=button('ภาษาไทย / English',()=>{thai=!thai;save('thai',thai);translate();});
+  function translate(){
+    language.setAttribute('aria-pressed',String(thai));
+    for(const el of document.querySelectorAll('.commandbar button,.board-filters button,#planning-strip button,#schedule-menu button,#schedule-menu .tools-heading,#floating-zoom button,#show-bar button,#grid .sheet-head [data-column]')){
+      for(const node of el.childNodes)if(node.nodeType===3){
+        const key=node.data.trim(),value=(thai?labels:english)[key];
+        if(typeof value==='string')node.data=node.data.replace(key,value);
+      }
+    }
+  }
+  translate();
+  new MutationObserver(()=>{if(thai)translate();}).observe(grid,{childList:true});
+  window.addEventListener('keydown',e=>{
+    if(presenting){
+      e.stopImmediatePropagation();
+      if(e.key==='Escape'){e.preventDefault();leave();}
+      if(e.key==='Tab'){e.preventDefault();exit.focus();}
+      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+        e.preventDefault();board.scrollBy({left:e.key==='ArrowLeft'?-90:e.key==='ArrowRight'?90:0,top:e.key==='ArrowUp'?-70:e.key==='ArrowDown'?70:0});
+      }
+    }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+      e.preventDefault();e.stopImmediatePropagation();document.querySelector('#schedule-menu')?.hidePopover();palette();
+    }
+  },true);
+}
