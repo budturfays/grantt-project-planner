@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {calculate,day} from '../dist/schedule.mjs';
+import {executive} from '../dist/executive.mjs';
+
+const now=day('2027-01-04');
+const model={title:'Test',tasks:[],start:now,weekend:[],holidays:[],history:[]};
+const data=(n=14)=>executive(model,calculate(model),null,now,n);
+assert.equal(data().curve,'');
+model.tasks.push({name:'Install',id:'a',manual:now-1,mode:'Manual',deps:[],duration:4,progress:null});
+assert.equal(data().project(now),null);
+assert.equal(data().curve.includes('Forecast'),false);
+model.tasks[0].progress=.25;
+model.history=[{date:now-1,value:.1},{date:now+2,value:.4}];
+model.tasks.push({name:'Test',id:'b',manual:now+20,mode:'Manual',deps:[],duration:6,progress:null});
+const report=data();
+assert.equal(report.metrics[0][1],'20%');
+assert.equal(report.project(now),.1);
+assert.equal(report.project(report.expected),1);
+assert.deepEqual(report.points.map(p=>p.date),[now-1,now]);
+assert.equal(report.sections.at(-1)[2].length,1);
+assert.equal(data(28).sections.at(-1)[2].length,2);
+console.log('Executive forecast, history cutoff and lookahead passed');

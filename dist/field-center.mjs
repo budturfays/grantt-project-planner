@@ -1,3 +1,4 @@
+import {executive,summary,downloadDeck} from './executive.mjs';
 import {siteDesk} from './site-records.mjs';
 import {quality,healthReport,baselineReport} from './plan-review.mjs';
 import {openLeveling} from './leveling.mjs';
@@ -19,7 +20,7 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-const tabs={overview:'Dashboard',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
+const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
 export function manpower(model,plan,start,count,hours,team=null){
   return Array.from({length:count},(_,i)=>{
@@ -56,6 +57,7 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
   const settings={paper:'A4',orientation:'landscape',scale:100,title:'',client:'',revision:'',prepared:'',checked:'',approved:''};
   const actuals=new Map(),drafts=new Map(),cuts=new Map(),supplies=new Map();
   let start=now,count=14,shift=8,target=finish(baseline?.rows||[])??end,preview,logo='',backups=[];
+  let horizon=14,report;
   const notice=t=>status.textContent=t;
   const site=siteDesk({model,rows,now,table,stats,label,note,btn,draw,notice});
   const period=()=>'<div class="field-form"><label>From <input type="date" data-start value="'+iso(start)+'"></label><label>Weeks <select data-count>'+[14,21,28].map(n=>'<option value="'+n+'" '+(count===n?'selected':'')+'>'+n/7+'</option>').join('')+'</select></label>'+
@@ -76,6 +78,11 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     buttons.innerHTML=editable?btn('save',tab==='recover'?'Apply plan':'Save changes',true):
       ['keys','backup'].includes(tab)?'':'<label class="field-logo">Logo<input type="file" accept="image/png,image/jpeg" data-logo></label>'+btn('layout','Layout')+btn('pdf','Print / PDF');
     let html='<div class="field-title"><img alt="" '+(logo?'src="'+logo+'"':'hidden')+'><div><strong>'+esc(model.title)+'</strong><small>'+tabs[tab]+' · '+iso(now)+'</small></div></div>';
+    if(tab==='executive'){
+      report=executive(model,plan,baseline,now,horizon);
+      html+=summary(report,{table,stats,note});
+      buttons.insertAdjacentHTML('beforeend',btn('slides','PowerPoint',true));
+    }
     html+=site.render(tab);
     if(site.drafts.size)buttons.insertAdjacentHTML('beforeend',btn('save','Save changes',true));
     if(tab==='weekly')html+=weekly(rows,now,{table,stats,label,stamp,note,critical});
@@ -95,7 +102,7 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     if(tab==='overview'){
       const profile=progressProfile(plan.rows),pending=remaining.filter(critical);
       html+=stats([['Finish',stamp(end)],['Planned',pct(profile.planned(now))],['Actual',pct(profile.actual)],['Complete',rows.length-remaining.length+' / '+rows.length]])+
-        '<div class="field-links">'+btn('meeting','Site meeting')+btn('daily','Daily report')+btn('health','Data quality '+(audit.score==null?'—':audit.score+'%'))+btn('baselines','Compare baselines')+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
+        '<div class="field-links">'+btn('executive','Executive')+btn('meeting','Site meeting')+btn('daily','Daily report')+btn('health','Data quality '+(audit.score==null?'—':audit.score+'%'))+btn('baselines','Compare baselines')+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
         '<h3>Attention required</h3>'+table(['Task','Finish','Done','Reason'],remaining.filter(r=>r.issues.length||late.includes(r)||critical(r)||r.end==null).sort((a,b)=>(a.end??Infinity)-(b.end??Infinity)).map(r=>[label(r),stamp(r.end),pct(r.progress),esc(r.issues.join(', '))|| (r.end==null?'Missing dates':late.includes(r)?span((now-r.end)+' d overdue','risk'):'Critical')]));
     }
     if(tab==='delay'){
@@ -185,6 +192,7 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
   };
   dlg.onchange=e=>{
     const el=e.target,d=el.dataset;
+    if('horizon' in d){horizon=+el.value;draw();return}
     if('dayFilter' in d){site.date(el.value);return}
     if(el.matches('.desk-nav')){
       q('nav [data-field="'+el.value+'"]').click();
@@ -262,6 +270,13 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
         d.close();if(tab==='client')draw();notice(settings.paper+' · '+settings.orientation+' · '+settings.scale+'%');
       };
       d.onclose=()=>d.remove();d.showModal();return;
+    }
+    if(k==='slides'){
+      const button=e.target.closest('button');button.disabled=true;
+      try{await downloadDeck(report,logo);notice('PowerPoint ready');}
+      catch{notice('Export failed. Check the logo or try a current browser.');}
+      finally{button.disabled=false}
+      return;
     }
     if(k==='pdf'){printLayout(panel,settings);return}
     if(k.startsWith('restore')){
