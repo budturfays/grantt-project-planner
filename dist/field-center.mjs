@@ -1,3 +1,4 @@
+import {weekly,readiness,drawingLine,drawingRegister,readDrawings,eligible,suggestCuts} from './site-week.mjs';
 import {construction,deliveries,itemLine,readItems,suppliesMarkup,printLayout} from './construction.mjs';
 import {calculate,day,iso,today} from './schedule.mjs';
 import {esc,pct,planningDialog} from './planning-dialog.mjs';
@@ -15,7 +16,7 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-const tabs={overview:'Dashboard',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',backup:'Backups',keys:'Shortcuts'};
+const tabs={overview:'Dashboard',weekly:'Weekly report',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
 export function manpower(model,plan,start,count,hours){
   return Array.from({length:count},(_,i)=>{
@@ -35,6 +36,8 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
   const late=remaining.filter(r=>r.end!=null&&r.end<now);
   const critical=r=>path.tasks.has(r.task.id);
   const gap=r=>base.get(r.task.id)?.end!=null&&r.end!=null?r.end-base.get(r.task.id).end:null;
+  const candidates=remaining.filter(r=>eligible(r,now)).sort((a,b)=>Number(critical(b))-Number(critical(a))||b.end-a.end);
+  const risks=readiness(rows,now).filter(x=>x.issues.length);
   const dlg=planningDialog('field-center','Project desk',
     '<select class="desk-nav" aria-label="Project tool">'+Object.entries(tabs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>'+
     '<nav aria-label="Project tools">'+Object.entries(tabs).map(([k,v])=>btn(k,v)).join('')+'</nav><section></section>',
@@ -58,10 +61,12 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     notice('');
     q('.desk-nav').value=tab;
     for(const b of dlg.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.field===tab));
-    const editable=['update','recover','materials','actuals'].includes(tab);
+    const editable=['update','recover','materials','drawings','actuals'].includes(tab);
     buttons.innerHTML=editable?btn('save',tab==='recover'?'Apply plan':'Save changes',true):
       ['keys','backup'].includes(tab)?'':'<label class="field-logo">Logo<input type="file" accept="image/png,image/jpeg" data-logo></label>'+btn('layout','Layout')+btn('pdf','Print / PDF');
     let html='<div class="field-title"><img alt="" '+(logo?'src="'+logo+'"':'hidden')+'><div><strong>'+esc(model.title)+'</strong><small>'+tabs[tab]+' · '+iso(now)+'</small></div></div>';
+    if(tab==='weekly')html+=weekly(rows,now,{table,stats,label,stamp,note,critical});
+    if(tab==='drawings')html+=note('Track each revision separately. Approval due is compared with the task start.')+drawingRegister(rows);
     if(tab==='client'){
       const profile=progressProfile(plan.rows);
       const delta=finish(baseline?.rows??[]);
@@ -75,14 +80,16 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     if(tab==='overview'){
       const profile=progressProfile(plan.rows),pending=remaining.filter(critical);
       html+=stats([['Finish',stamp(end)],['Planned',pct(profile.planned(now))],['Actual',pct(profile.actual)],['Complete',rows.length-remaining.length+' / '+rows.length]])+
-        '<div class="field-links">'+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
+        '<div class="field-links">'+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
         '<h3>Attention required</h3>'+table(['Task','Finish','Done','Reason'],remaining.filter(r=>r.issues.length||late.includes(r)||critical(r)||r.end==null).sort((a,b)=>(a.end??Infinity)-(b.end??Infinity)).map(r=>[label(r),stamp(r.end),pct(r.progress),esc(r.issues.join(', '))|| (r.end==null?'Missing dates':late.includes(r)?span((now-r.end)+' d overdue','risk'):'Critical')]));
     }
     if(tab==='delay'){
       html+=note(baseline?'Baseline · '+esc(baseline.name)+' · Positive values mean a later finish.':'Select a baseline under Tools → Revisions to compare finish dates. Overdue days use today.')+
         stats([['Baseline finish',stamp(finish(baseline?.rows||[]))],['Current finish',stamp(end)],['Late vs baseline',rows.filter(r=>gap(r)>0).length],['Overdue',late.length]])+
         table(['Task','Baseline','Current','Shift','Overdue','Path / float'],[...rows].sort((a,b)=>(gap(b)??0)-(gap(a)??0)).map(r=>[label(r),stamp(base.get(r.task.id)?.end),stamp(r.end),diff(gap(r)),late.includes(r)?span((now-r.end)+' d','risk'):'—',critical(r)?'Critical':path.float.has(r.task.id)?path.float.get(r.task.id).work+' wd':'—']))+
-        note('Task delays overlap. Compare project finish dates for the net change.');
+        note('Task delays overlap. Compare project finish dates for the net change.')+
+        '<h3>Delivery & approval risks</h3>'+table(['Task','Type','Reference','Due','Start','Review'],risks.map(x=>[label(x.r),x.type,esc(x.name),stamp(x.date),stamp(x.r.start),x.issues.join(' · ')]))+
+        '<div class="field-links">'+btn('recover','Recovery plan')+btn('materials','Materials')+btn('drawings','Shop drawings')+'</div>';
     }
     if(tab==='ahead'){
       const list=remaining.filter(r=>r.start!=null&&r.end!=null&&r.start<start+count&&r.end>=start).sort((a,b)=>a.start-b.start);
@@ -98,9 +105,9 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
         (missing.length?note('Check estimates · '+missing.map(r=>esc(r.wbs)).join(', ')):'');
     }
     if(tab==='recover'){
-      html+='<label class="field-form">Target finish <input type="date" data-target value="'+stamp(target)+'"></label><div data-impact></div>'+
-        note('Reduce calendar days for unstarted tasks. Dependencies recalculate. Check crew capacity before applying.')+
-        table(['Task','Days','Cut days','Trial finish'],remaining.filter(r=>!r.progress&&r.duration>1&&r.start>=now).sort((a,b)=>Number(critical(b))-Number(critical(a))).map(r=>[label(r)+(critical(r)?' · Critical':''),r.duration,'<input aria-label="Cut days '+r.wbs+'" type="number" min="0" max="'+(r.duration-1)+'" data-cut="'+esc(r.task.id)+'" value="'+(cuts.get(r.task.id)||0)+'">','<span data-trial="'+esc(r.task.id)+'"></span>']));
+      html+='<label class="field-form">Target finish <input type="date" data-target value="'+stamp(target)+'"></label><div class="field-links">'+btn('suggest','Suggest cuts')+'</div><div data-impact></div>'+
+        note('Reduce calendar days for unstarted tasks. Dependencies recalculate. Suggestions test up to 24 scenarios, critical tasks first. Verify crew, approvals and materials before applying.')+
+        table(['Task','Days','Cut days','Trial finish'],candidates.map(r=>[label(r)+(critical(r)?' · Critical':''),r.duration,'<input aria-label="Cut days '+r.wbs+'" type="number" min="0" max="'+(r.duration-1)+'" data-cut="'+esc(r.task.id)+'" value="'+(cuts.get(r.task.id)||0)+'">','<span data-trial="'+esc(r.task.id)+'"></span>']));
     }
     if(tab==='update'){
       html+=note('Enter 0–100%. Clear a value to mark it unreported.')+rows.map((r,i)=>'<label class="field-progress"><span>'+label(r)+'<small>'+stamp(r.end)+'</small></span><input type="number" inputmode="decimal" step="any" min="0" max="100" data-progress="'+i+'" value="'+(drafts.get(i)??(r.progress==null?'':num(r.progress*100)))+'">%</label>').join('');
@@ -151,7 +158,7 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
       value[d.kind]=day(el.value);actuals.set(i,value);
     }
     const box=el.closest('[data-row]');
-    if(box)supplies.set(+box.dataset.row,readItems(box,rows[+box.dataset.row],now));
+    if(box)supplies.set(+box.dataset.row,tab==='drawings'?readDrawings(box):readItems(box,rows[+box.dataset.row],now));
   };
   dlg.onchange=e=>{
     const el=e.target,d=el.dataset;
@@ -179,13 +186,23 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     if(group&&e.target.matches('button')){
       const i=+group.dataset.row;
       if(e.target.hasAttribute('data-add')){
-        if(group.querySelectorAll('.supply-line').length>=50)return notice('Maximum 50 deliveries per task');
-        e.target.insertAdjacentHTML('beforebegin',itemLine({},rows[i],now));
+        if(group.querySelectorAll('.supply-line').length>=50)return notice('Maximum 50 entries per task');
+        e.target.insertAdjacentHTML('beforebegin',tab==='drawings'?drawingLine():itemLine({},rows[i],now));
       }else e.target.closest('.supply-line').remove();
-      supplies.set(i,readItems(group,rows[i],now));return;
+      supplies.set(i,tab==='drawings'?readDrawings(group):readItems(group,rows[i],now));return;
     }
     const k=e.target.closest('[data-field]')?.dataset.field;
     if(!k)return;
+    if(k==='suggest'){
+      if(target==null||end==null||target>=end)return notice('Choose a target earlier than the current finish.');
+      if(cuts.size&&!window.confirm('Replace the current trial cuts?'))return;
+      const result=suggestCuts(model,candidates,target,simulate);
+      cuts.clear();
+      for(const [id,n] of result.cuts)cuts.set(id,n);
+      draw();
+      notice(result.tested+' trials · '+(cuts.size?'Review before applying.':'No earlier valid finish found.'));
+      return;
+    }
     if(k in tabs){
       if(k===tab)return;
       if((actuals.size||drafts.size||cuts.size||supplies.size)&&!window.confirm('Discard unsaved changes?'))return;
@@ -225,6 +242,12 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
           changes.set(rows[i].task.id,v.actualFinish!=null?{...v,progress:1}:v);
         }
         for(const [i,v] of supplies){
+          if(tab==='drawings'){
+            if(v.some(x=>!x.ref))return notice('Enter drawing reference for '+rows[i].wbs);
+            changes.set(rows[i].task.id,{drawings:v});
+            continue;
+          }
+          if(v.some(m=>m.ordered&&m.date&&m.ordered>m.date))return notice('Order must precede or match delivery for '+rows[i].wbs);
           if(v.some(m=>!m.item))return notice('Enter an item for '+rows[i].wbs);
           changes.set(rows[i].task.id,{deliveries:v,delivery:null});
         }

@@ -46,7 +46,7 @@ export function construction(model,plan,baseline,now){
 export const deliveries=t=>t.deliveries??(t.delivery?[t.delivery]:[]);
 export function itemLine(m={},r,now){
   const risk=m.date&&m.state!=='Received'&&(day(m.date)<now||r.start!=null&&day(m.date)>r.start);
-  return '<div class="supply-line"><input aria-label="Material" placeholder="Item / PO" maxlength="140" value="'+esc(m.item)+'"><select aria-label="Order status">'+['To order','Ordered','In transit','Received'].map(s=>'<option '+(m.state===s?'selected':'')+'>'+s+'</option>').join('')+'</select><input aria-label="Delivery date" class="'+(risk?'risk':'')+'" type="date" value="'+esc(m.date)+'"><button type="button" aria-label="Remove item" data-remove>×</button></div>';
+  return '<div class="supply-line" style="display:flex;flex-wrap:wrap"><input aria-label="Material" placeholder="Item / PO" maxlength="140" value="'+esc(m.item)+'"><select aria-label="Order status">'+['To order','Ordered','In transit','Received'].map(s=>'<option '+(m.state===s?'selected':'')+'>'+s+'</option>').join('')+'</select><label>Order <input type="date" aria-label="Order date" value="'+esc(m.ordered)+'"></label><label>Delivery <input aria-label="Delivery date" class="'+(risk?'risk':'')+'" type="date" value="'+esc(m.date)+'"></label><button type="button" aria-label="Remove item" data-remove>×</button></div>';
 }
 export function suppliesMarkup(rows,now){
   return rows.map((r,i)=>{
@@ -57,10 +57,10 @@ export function suppliesMarkup(rows,now){
 }
 export function readItems(box,r,now){
   return [...box.querySelectorAll('.supply-line')].map(line=>{
-    const [item,state,date]=line.children;
+    const [item,state,ordered,date]=line.querySelectorAll('input,select');
     date.classList.toggle('risk',!!date.value&&state.value!=='Received'&&(day(date.value)<now||r.start!=null&&day(date.value)>r.start));
-    return {item:item.value.trim(),state:state.value,date:date.value};
-  }).filter(m=>m.item||m.date||m.state!=='To order');
+    return {item:item.value.trim(),state:state.value,ordered:ordered.value,date:date.value};
+  }).filter(m=>m.item||m.ordered||m.date||m.state!=='To order');
 }
 export function printLayout(panel,settings){
   const report=panel.cloneNode(true);report.id='desk-print';
