@@ -1571,7 +1571,7 @@ async function newProject() {
   replaceSchedule({title:'New Project Schedule',file:'',sheet:'',blank:true,start:NOW,weekend:[0,6],holidays:[],tasks:[]},monday(NOW));
   showCalendar();
 }
-document.addEventListener('click',event=>{
+document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-act]');
   if(!target) {
     const row=event.target.closest('[data-row]');
@@ -1598,6 +1598,31 @@ document.addEventListener('click',event=>{
       if(id&&traceId===id)traceId=null;else traceId=next;
       if(traceId&&view==='timeline')view='gantt';
       render();break;
+    }
+    case 'xml-import':
+    case 'xml-export':{
+      const importing=target.dataset.act==='xml-import';
+      if(!loaded||busy||scenario.active()){toast('Finish loading or exit What-if first.',true);break}
+      if(importing&&(team?.active()||samplePreview||draftId||!db)){toast('Import XML in a personal plan with browser storage enabled.',true);break}
+      const source=model,signature=JSON.stringify(model);
+      try{
+        const {projectDialog}=await import('./project-xml.mjs');
+        projectDialog(source,importing?async next=>{
+          if(model!==source||JSON.stringify(model)!==signature||busy||scenario.active()||team?.active())throw Error('Plan changed. Reopen import.');
+          busy=true;
+          try{
+            const id=crypto.randomUUID();
+            await dbRun('readwrite',store=>{
+              store.put({model,archive,id,name:'Before XML · '+model.title,at:Date.now()},'library:'+id);
+              return store.put({model:next,archive:null},documentKey);
+            });
+            if(taskDialog.open)taskDialog.close();
+            replaceSchedule(next,monday(next.start));
+            toast('Imported XML · previous plan in Project library');
+          }finally{busy=false}
+        }:null);
+      }catch(e){toast(e.message,true)}
+      break;
     }
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;

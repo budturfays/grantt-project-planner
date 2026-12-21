@@ -47,6 +47,7 @@ top.after(file);
 const paletteHost=document.createElement('div');
 q('.layer-controls').append(paletteHost);
 const exportItems=[
+  {key:'xml-export',icon:<DownloadOutlined/>,label:'Export Project XML'},
   {key:'excel',icon:<DownloadOutlined/>,label:'Export Excel'},
   {key:'pdf',icon:<FilePdfOutlined/>,label:'Export PDF'},
   {key:'png',icon:<FileImageOutlined/>,label:'Export PNG',children:[
@@ -75,6 +76,7 @@ function Shell(){
     try { localStorage.setItem(storage+'.light',JSON.stringify(next)); } catch {}
   }
   async function download(kind){
+    if(kind==='xml-export'||kind==='xml-import'){q('[data-act="'+kind+'"]').click();return;}
     if(kind==='excel'){ q('[data-act="export"]').click();return; }
     setError('');setBusy(kind);
     try {
@@ -90,6 +92,7 @@ function Shell(){
     ...(!samplePreview&&compact?[{key:'team',icon:<TeamOutlined/>,label:'Team Sync'}]:[]),
     ...(!samplePreview?[{key:'new',icon:<PlusOutlined/>,label:'New project'},{key:'template',label:'New from template'},{key:'report',label:'Share report'}]:[]),
     ...(!samplePreview&&compact?[{key:'import',icon:<UploadOutlined/>,label:'Import Excel'}]:[]),
+    ...(!samplePreview?[{key:'xml-import',icon:<UploadOutlined/>,label:'Import Project XML'}]:[]),
     {key:'help',icon:<QuestionCircleOutlined/>,label:'คู่มือ'},
     ...(compact?[{type:'divider'},...exportItems]:[])
   ];
@@ -101,6 +104,8 @@ function Shell(){
       <button data-act="help" hidden type="button">คู่มือ</button>
       {!samplePreview&&<Button data-act="import" hidden={compact} icon={<UploadOutlined/>}>Import Excel</Button>}
       <button data-act="export" hidden type="button">Export Excel</button>
+      <button hidden type="button" data-act="xml-import">Import Project XML</button>
+      <button hidden type="button" data-act="xml-export">Export Project XML</button>
       {!compact&&<Dropdown rootClassName="project-action-menu" placement="bottomRight" trigger={['click']} menu={{onClick:({key})=>download(key),items:exportItems}}>
         <Button aria-label="Export" type="primary" loading={!!busy} icon={<DownloadOutlined/>}>{busy?'Exporting…':'Export'} <DownOutlined/></Button>
       </Dropdown>}
