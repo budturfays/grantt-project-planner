@@ -93,6 +93,7 @@ function Shell(){
     ...(!samplePreview?[{key:'new',icon:<PlusOutlined/>,label:'New project'},{key:'template',label:'New from template'},{key:'report',label:'Share report'}]:[]),
     ...(!samplePreview&&compact?[{key:'import',icon:<UploadOutlined/>,label:'Import Excel'}]:[]),
     ...(!samplePreview?[{key:'xml-import',icon:<UploadOutlined/>,label:'Import Project XML'}]:[]),
+    {key:'offline',label:'Install & offline'},
     {key:'help',icon:<QuestionCircleOutlined/>,label:'คู่มือ'},
     ...(compact?[{type:'divider'},...exportItems]:[])
   ];
@@ -111,7 +112,8 @@ function Shell(){
       </Dropdown>}
       <Dropdown rootClassName="project-action-menu" placement="bottomRight" trigger={['click']} menu={{onClick:({key})=>{
         const command={team:'#team-button',new:'[data-act=new]',template:'[data-act=new-template]',report:'[data-act=publish-report]',import:'[data-act=import]',help:'[data-act=help]'}[key];
-        if(command)q(command).click();else download(key);
+        if(key==='offline')window.dispatchEvent(new Event('schedule-offline'));
+        else if(command)q(command).click();else download(key);
       },items:projectItems}}>
         <Button className="project-more" aria-label="Project actions" loading={compact&&!!busy}>More <DownOutlined/></Button>
       </Dropdown>

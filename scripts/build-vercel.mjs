@@ -16,3 +16,5 @@ for (const file of await readdir(source, { withFileTypes: true })) {
     await copyFile(input, new URL(file.name, output));
   }
 }
+const {buildOffline}=await import('./build-offline.mjs');
+await buildOffline(output,domainRouting?'grantt.html':'index.html');
