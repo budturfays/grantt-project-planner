@@ -1,4 +1,17 @@
 /* Shared dialog controls. Keep compact grid editors and icon buttons independent. */
+#site-entry.planning-dialog{width:min(580px,96vw);max-height:92dvh}
+#site-entry .site-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#site-entry label{display:grid;min-width:0;gap:5px;color:var(--desk-muted);font-size:13px}
+#site-entry :is(input:not([type=checkbox]),select,textarea){min-width:0;width:100%;padding:8px;border:1px solid #b9c9dd;border-radius:5px;font:14px var(--desk-type);background:#fff;color:var(--desk-ink)}
+#site-entry :is(label:has(textarea),label:has([type=file]),[data-checks],[data-preview]){grid-column:1/-1}
+#site-entry [data-checks] label{display:flex;align-items:center;overflow-wrap:anywhere;padding:6px 0}
+#site-entry [role=status]{color:#ac401b;flex:1}
+#site-entry .planning-footer{display:flex;gap:10px;align-items:center}
+#field-center .field-table .field-links{gap:4px;margin:5px 0}
+#field-center .field-table .field-links button{font-size:12px;padding:3px 8px;min-height:30px}
+.site-photo{display:block;max-width:100%;width:150px;height:auto;border-radius:4px;object-fit:contain}
+@media(max-width:540px){#site-entry .site-fields{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media print{#desk-print .site-photo{width:44mm;max-height:55mm}}
 :root{--desk-ink:#182f4a;--desk-muted:#516680;--desk-line:#dce5ef;--desk-action:#1260cc;--desk-type:"Segoe UI",Tahoma,Arial,sans-serif}
 body dialog:is([id],.revision-dialog),body .ant-modal-content{font-family:var(--desk-type);color:var(--desk-ink);font-variant-numeric:tabular-nums}
 body dialog:is([id],.revision-dialog) .dialog-head{border-bottom:1px solid var(--desk-line);gap:10px}
