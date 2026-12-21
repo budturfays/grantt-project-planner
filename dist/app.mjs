@@ -66,6 +66,33 @@ deskButton.className='layer-control team-shortcut';
 deskButton.textContent='Project desk';
 deskButton.onclick=()=>showDesk('overview');
 toolList.append(deskButton);
+const aiPlannerButton=document.createElement('button');
+aiPlannerButton.className='layer-control team-shortcut';
+aiPlannerButton.textContent='AI Planning Assistant';
+aiPlannerButton.onclick=async()=>{
+  if(!loaded||busy||scenario.active()||samplePreview||draftId||team?.active()||!db)
+    return toast('Open a personal plan with local storage and exit What-if first.',true);
+  const owner=model,signature=JSON.stringify(model);
+  try{
+    const {openPlanner}=await import('./ai-planner.mjs');
+    openPlanner(async next=>{
+      if(busy||scenario.active()||model!==owner||JSON.stringify(model)!==signature||team?.active())
+        throw Error('Plan changed. Reopen the assistant.');
+      busy=true;
+      try{
+        const id=crypto.randomUUID();
+        await dbRun('readwrite',s=>{
+          s.put({id,name:'Before planning · '+model.title,at:Date.now(),model,archive},'library:'+id);
+          return s.put({model:next,archive:null},documentKey);
+        });
+        if(taskDialog.open)taskDialog.close();
+        replaceSchedule(next,monday(next.start));
+        toast('Plan created · previous plan saved in Project library');
+      }finally{busy=false}
+    });
+  }catch(e){toast(e.message,true)}
+};
+toolList.append(aiPlannerButton);
 const shelf=document.createElement('button');
 shelf.className='layer-control team-shortcut';shelf.textContent='Project library';
 shelf.onclick=showLibrary;toolList.append(shelf);
