@@ -1,3 +1,5 @@
+import {quality,healthReport,baselineReport} from './plan-review.mjs';
+import {openLeveling} from './leveling.mjs';
 import {weekly,readiness,drawingLine,drawingRegister,readDrawings,eligible,suggestCuts} from './site-week.mjs';
 import {construction,deliveries,itemLine,readItems,suppliesMarkup,printLayout} from './construction.mjs';
 import {calculate,day,iso,today} from './schedule.mjs';
@@ -16,13 +18,15 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-const tabs={overview:'Dashboard',weekly:'Weekly report',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
+const tabs={overview:'Dashboard',weekly:'Weekly report',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
-export function manpower(model,plan,start,count,hours){
+export function manpower(model,plan,start,count,hours,team=null){
   return Array.from({length:count},(_,i)=>{
     const date=start+i,{groups}=laborSummary(model,plan,date,date);
-    const demand=groups.reduce((s,g)=>s+g.allocated,0);
-    return {date,demand,people:demand/hours,over:groups.filter(g=>g.capacity!=null&&g.allocated>g.capacity+1e-6)};
+    const selected=team==null?groups:groups.filter(g=>g.name===team);
+    const demand=selected.reduce((s,g)=>s+g.allocated,0);
+    const capacity=selected.length&&selected.every(g=>g.capacity!=null||!g.allocated)?selected.reduce((s,g)=>s+(g.capacity??0),0):null;
+    return {date,demand,people:demand/hours,capacity,assignments:team==null?[]:selected.flatMap(g=>g.tasks),over:selected.filter(g=>g.capacity!=null&&g.allocated>g.capacity+1e-6)};
   });
 }
 export function simulate(model,cuts){
@@ -37,6 +41,11 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
   const critical=r=>path.tasks.has(r.task.id);
   const gap=r=>base.get(r.task.id)?.end!=null&&r.end!=null?r.end-base.get(r.task.id).end:null;
   const candidates=remaining.filter(r=>eligible(r,now)).sort((a,b)=>Number(critical(b))-Number(critical(a))||b.end-a.end);
+  const audit=quality(rows,now),list=(model.revisions??[]).filter(p=>Array.isArray(p.rows));
+  const ref=Math.max(0,list.findIndex(p=>p.id===baseline?.id));
+  const pins=[ref,...list.map((_,i)=>i).reverse().filter(i=>i!==ref).slice(0,2)];
+  const teams=[...new Set([...Object.keys(model.resources??{}),...rows.flatMap(r=>(r.task.owners??[]).map(x=>x.trim())).filter(Boolean),'Unassigned'])];
+  let changed=false,team=null;
   const risks=readiness(rows,now).filter(x=>x.issues.length);
   const dlg=planningDialog('field-center','Project desk',
     '<select class="desk-nav" aria-label="Project tool">'+Object.entries(tabs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>'+
@@ -77,10 +86,12 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
           r.summary?'Phase':r.progress===1?'Complete':r.end==null?'Unscheduled':r.end<now?span((now-r.end)+' d overdue','risk'):r.progress>0?'In progress':'Pending']))+
         '<div class="client-sign">'+[['Prepared by',settings.prepared],['Checked by',settings.checked],['Approved by',settings.approved]].map(([title,name])=>'<div>'+title+'<strong>'+esc(name)+'</strong><small>Date __________________</small></div>').join('')+'</div>';
     }
+    if(tab==='health')html+=healthReport(audit,{table,note,stats,label});
+    if(tab==='baselines')html+=baselineReport(rows,list,pins,changed,{table,note,stats,diff});
     if(tab==='overview'){
       const profile=progressProfile(plan.rows),pending=remaining.filter(critical);
       html+=stats([['Finish',stamp(end)],['Planned',pct(profile.planned(now))],['Actual',pct(profile.actual)],['Complete',rows.length-remaining.length+' / '+rows.length]])+
-        '<div class="field-links">'+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
+        '<div class="field-links">'+btn('health','Data quality '+(audit.score==null?'—':audit.score+'%'))+btn('baselines','Compare baselines')+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
         '<h3>Attention required</h3>'+table(['Task','Finish','Done','Reason'],remaining.filter(r=>r.issues.length||late.includes(r)||critical(r)||r.end==null).sort((a,b)=>(a.end??Infinity)-(b.end??Infinity)).map(r=>[label(r),stamp(r.end),pct(r.progress),esc(r.issues.join(', '))|| (r.end==null?'Missing dates':late.includes(r)?span((now-r.end)+' d overdue','risk'):'Critical')]));
     }
     if(tab==='delay'){
@@ -97,11 +108,19 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
         table(['Task','Start','Finish','Assigned','Done'],list.map(r=>[label(r),stamp(r.start),stamp(r.end),esc(r.task.owners?.join(', ')||r.task.lead||'—'),pct(r.progress)]));
     }
     if(tab==='crew'){
-      const days=manpower(model,plan,start,count,shift),max=Math.max(1,...days.map(d=>d.people));
+      const days=manpower(model,plan,start,count,shift,team),max=Math.max(1,...days.map(d=>d.people));
+      const picker='<div class="field-form"><label>Team / person<select data-crew-choice><option value="-1">All</option>'+
+        teams.map((name,i)=>'<option value="'+i+'" '+(name===team?'selected':'')+'>'+esc(name)+'</option>').join('')+
+        '</select></label>'+btn('level','Resource leveling')+'</div>';
+      const total=days.reduce((s,d)=>s+d.demand,0);
+      const excess=days.reduce((s,d)=>s+d.over.reduce((n,g)=>n+g.allocated-g.capacity,0),0);
+      html+=picker+'<h3>'+esc(team??'All resources')+'</h3>'+stats([['Planned hours',num(total)],['Peak people equiv.',num(Math.max(...days.map(d=>d.people)))],['Overload days',days.filter(d=>d.over.length).length],['Excess hours',num(excess)]]);
+      if(team!=null)html+=note('Resource leveling checks the entire project. Capacity is based on resource calendars.');
       const missing=rows.filter(r=>r.duration>0&&(!r.task.estimatedHours||!r.work));
       html+=period()+note(iso(start)+' → '+iso(start+count-1)+' · Planned hours ÷ '+shift+' h per person. '+missing.length+' tasks in the project lack hours or working days.')+
         '<div class="field-bars">'+days.map(d=>'<div title="'+iso(d.date)+'"><b>'+num(d.people)+'</b><i class="'+(d.over.length?'hot':'')+'" style="height:'+100*d.people/max+'px"></i>'+iso(d.date).slice(8)+'</div>').join('')+'</div>'+
-        '<h3>Daily demand & overload</h3>'+table(['Date','Hours','People equiv.','Over capacity'],days.map(d=>[iso(d.date),num(d.demand),num(d.people),d.over.map(g=>span(esc(g.name)+' +'+num(g.allocated-g.capacity)+' h','risk')).join(', ')||'—']))+
+        '<h3>Daily demand & overload</h3>'+table(['Date','Hours','Capacity (h)','People equiv.','Over capacity'],days.map(d=>[iso(d.date),num(d.demand),d.capacity==null?'—':num(d.capacity),num(d.people),d.over.map(g=>span(esc(g.name)+' +'+num(g.allocated-g.capacity)+' h','risk')).join(', ')||'—']))+
+        (team==null?'':'<h3>Assigned work</h3>'+table(['Date','Task','Hours'],days.flatMap(d=>d.assignments.map(a=>[iso(d.date),esc(a.name),num(a.hours)]))))+
         (missing.length?note('Check estimates · '+missing.map(r=>esc(r.wbs)).join(', ')):'');
     }
     if(tab==='recover'){
@@ -174,6 +193,16 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
       reader.readAsDataURL(f);return;
     }
     if(!el.reportValidity())return;
+    if('pin' in d){
+      const slot=+d.pin,next=+el.value,previous=pins.indexOf(next);
+      if(previous>=0&&next>=0){
+        if(previous===0&&!(pins[slot]>=0)){draw();return}
+        pins[previous]=pins[slot]??-1;
+      }
+      pins[slot]=next;draw();return;
+    }
+    if('changes' in d){changed=el.checked;draw();return}
+    if('crewChoice' in d){team=teams[+el.value]??null;draw();return}
     if('target' in d){target=day(el.value);recovery();return}
     if('start' in d&&el.value)start=day(el.value);
     else if('count' in d)count=+el.value;
@@ -193,6 +222,13 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     }
     const k=e.target.closest('[data-field]')?.dataset.field;
     if(!k)return;
+    if(k==='level'){
+      openLeveling(model,now,(_source,_signature,tasks)=>{
+        if(!apply(tasks))return false;
+        dlg.close();return true;
+      });
+      return;
+    }
     if(k==='suggest'){
       if(target==null||end==null||target>=end)return notice('Choose a target earlier than the current finish.');
       if(cuts.size&&!window.confirm('Replace the current trial cuts?'))return;
