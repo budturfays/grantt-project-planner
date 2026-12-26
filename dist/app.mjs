@@ -618,6 +618,11 @@ const saveInfo=document.createElement('button');
 saveInfo.className='layer-control';saveInfo.type='button';saveInfo.id='save-info';
 const mapButton=document.createElement('button');mapButton.className='layer-control';mapButton.type='button';
 mapButton.textContent='Project map';toolList.append(mapButton,saveInfo);
+for(const mode of ['Import','Export']){
+  const button=document.createElement('button');
+  button.type='button';button.className='layer-control';button.dataset.act='xer-'+mode.toLowerCase();
+  button.textContent=mode+' Primavera XER';toolList.append(button);
+}
 mapButton.onclick=()=>miniMap(plan.rows,selected,id=>{
   const row=plan.index.get(id);
   if(!row)return;
@@ -1575,11 +1580,22 @@ const file=$('#file');
 file.addEventListener('change',async()=>{
   const chosen=file.files[0];file.value='';
   if(!chosen||busy||team?.active()) return;
+  if(!loaded||samplePreview||draftId||!db||scenario.active()){toast('Import Excel in a personal plan with browser storage enabled.',true);return}
+  const source=model,signature=JSON.stringify(model);
   if(!/\.xls[mx]$/i.test(chosen.name)||chosen.size>35*1024*1024) {toast('เลือกไฟล์ .xlsx หรือ .xlsm ขนาดไม่เกิน 35 MB',true);return;}
   busy=true;action('import').disabled=true;
   try {
     const buffer=await chosen.arrayBuffer(), opened=await openWorkbook(buffer,chosen.name);
-    if(model.file&&!await confirm('เปิดไฟล์ใหม่?','ไฟล์ใหม่จะแทนที่แผนงานในเบราว์เซอร์ หากต้องการเก็บแผนเดิม ให้ Export Excel ก่อน','Import Excel')) return;
+    const {confirmWorkbook}=await import('./import-review.mjs');
+    if(!await confirmWorkbook(source,opened.model))return;
+    if(model!==source||signature!==JSON.stringify(model)||team?.active()||scenario.active())throw Error('Plan changed. Reopen import.');
+    const id=crypto.randomUUID();
+    await dbRun('readwrite',store=>{
+      store.put({model,archive,id,name:'Before Excel · '+model.title,at:Date.now()},'library:'+id);
+      return store.put({model:opened.model,archive:buffer},documentKey);
+    });
+    if(taskDialog.open)taskDialog.close();
+    traceId=null;boardFilter='all';
     archive=buffer;model=opened.model;selected=model.tasks[0]?.id;origin=initialDate();collapsed.clear();query='';$('#search').value='';
     board.scrollTop=board.scrollLeft=0;render();await persist();toast('นำเข้า '+model.tasks.length+' รายการจาก '+model.sheet);
   } catch(error) {toast(error.message,true);}
@@ -1681,11 +1697,12 @@ document.addEventListener('click',async event=>{
       if(traceId&&view==='timeline')view='gantt';
       render();break;
     }
+    case 'xer-import':case 'xer-export':
     case 'xml-import':
     case 'xml-export':{
-      const importing=target.dataset.act==='xml-import';
+      const importing=target.dataset.act.endsWith('-import'),format=target.dataset.act.startsWith('xer-')?'XER':'XML';
       if(!loaded||busy||scenario.active()){toast('Finish loading or exit What-if first.',true);break}
-      if(importing&&(team?.active()||samplePreview||draftId||!db)){toast('Import XML in a personal plan with browser storage enabled.',true);break}
+      if(importing&&(team?.active()||samplePreview||draftId||!db)){toast('Import '+format+' in a personal plan with browser storage enabled.',true);break}
       const source=model,signature=JSON.stringify(model);
       try{
         const {projectDialog}=await import('./project-xml.mjs');
@@ -1695,14 +1712,14 @@ document.addEventListener('click',async event=>{
           try{
             const id=crypto.randomUUID();
             await dbRun('readwrite',store=>{
-              store.put({model,archive,id,name:'Before XML · '+model.title,at:Date.now()},'library:'+id);
+              store.put({model,archive,id,name:'Before '+format+' · '+model.title,at:Date.now()},'library:'+id);
               return store.put({model:next,archive:null},documentKey);
             });
             if(taskDialog.open)taskDialog.close();
             replaceSchedule(next,monday(next.start));
-            toast('Imported XML · previous plan in Project library');
+            toast('Imported '+format+' · previous plan in Project library');
           }finally{busy=false}
-        }:null);
+        }:null,format);
       }catch(e){toast(e.message,true)}
       break;
     }

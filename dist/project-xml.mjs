@@ -170,14 +170,18 @@ function decode(bytes){
   const charset=data[0]===255||data[1]===0?'utf-16le':data[0]===254||data[0]===0?'utf-16be':'utf-8';
   return new TextDecoder(charset,{fatal:true}).decode(data);
 }
-export function projectDialog(model,replace){
+import {readXer,writeXer} from './primavera.mjs';
+import {comparison} from './import-review.mjs';
+export function projectDialog(model,replace,format='XML'){
+  const xer=format==='XER',ext=xer?'.xer':'.xml';
   const importing=!!replace;
-  const dlg=planningDialog('project-xml',importing?'Import Project XML':'Export Project XML',
-    '<p class="planning-caption">Microsoft Project XML (.xml) · Daily schedule, outline, milestones, links and progress. Calendars and times are simplified. Costs, baselines and attachments are excluded.</p>'+
-    (importing?'<label>Choose a trusted XML file (up to 12 MB)<input type="file" accept=".xml" style="display:block;width:100%;margin:12px 0"></label>':
+  const dlg=planningDialog('project-xml',(importing?'Import ':'Export ')+(xer?'Primavera XER':'Project XML'),
+    (xer?'<p class="planning-caption">Experimental · Single project, UTF-8. WBS groups appear before activities. Calendars, resources, costs and baselines are excluded. Keep a full backup.</p>':
+    '<p class="planning-caption">Microsoft Project XML (.xml) · Daily schedule, outline, milestones, links and progress. Calendars and times are simplified. Costs, baselines and attachments are excluded.</p>')+
+    (importing?'<label>Choose a trusted '+format+' file (up to 12 MB)<input type="file" accept="'+ext+'" style="display:block;width:100%;margin:12px 0"></label>':xer?'<input type="hidden">':
     '<label><input type="checkbox"> Include assignee names</label><p class="planning-caption">8-hour workdays. Microsoft Project may recalculate dates. Use a .grantt backup for a full copy.</p>')+
     '<div data-preview></div><p role="alert" style="color:#a43d20;overflow-wrap:anywhere"></p>',
-    '<button class="button primary" data-go disabled>'+(importing?'Replace current plan':'Download XML')+'</button>');
+    '<button class="button primary" data-go disabled>'+(importing?'Replace current plan':'Download '+format)+'</button>');
   const input=dlg.querySelector('input'),preview=dlg.querySelector('[data-preview]'),go=dlg.querySelector('[data-go]'),error=dlg.querySelector('[role=alert]');
   let parsed,xml;
   async function check(){
@@ -187,14 +191,16 @@ export function projectDialog(model,replace){
         const file=input.files[0];if(!file)return;
         if(file.size>12*1024*1024)fail('File exceeds 12 MB.');
         input.disabled=true;
-        parsed=readProject(decode(await file.arrayBuffer()));
+        const data=await file.arrayBuffer();
+        parsed=xer?readXer(new TextDecoder('utf-8',{fatal:true}).decode(data)):readProject(decode(data));
       }else{
-        xml=writeProject(model,input.checked);
-        parsed=readProject(xml);
+        xml=xer?writeXer(model):writeProject(model,input.checked);
+        parsed=xer?readXer(xml):readProject(xml);
       }
       const {plan:{rows},warnings}=parsed;
       preview.innerHTML='<h3 style="overflow-wrap:anywhere">'+esc(parsed.model.title)+'</h3><p>'+rows.length+' rows · '+stamp(Math.min(...rows.map(r=>r.start??Infinity)))+' → '+stamp(Math.max(...rows.map(r=>r.end??-Infinity)))+'</p>'+
         warnings.map(w=>'<p style="color:#944510">'+esc(w)+'</p>').join('')+
+        (importing?comparison(model,parsed.plan):'')+
         '<div class="planning-scroll"><table><thead><tr><th>WBS</th><th>Task</th><th>Start</th><th>Finish</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.wbs+'</td><td style="white-space:normal;min-width:150px;overflow-wrap:anywhere">'+esc(r.task.name)+'</td><td>'+stamp(r.start)+'</td><td>'+stamp(r.end)+'</td></tr>').join('')+'</tbody></table></div>'+
         (importing?'<p>The current plan will be saved separately in Project library before replacement.</p>':'');
       go.disabled=false;
@@ -208,8 +214,8 @@ export function projectDialog(model,replace){
       if(importing)await replace(parsed.model);
       else{
         const a=document.createElement('a');
-        a.download=(model.title.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim().slice(0,110)||'Schedule')+'.xml';
-        a.href=URL.createObjectURL(new Blob([xml],{type:'application/xml;charset=utf-8'}));
+        a.download=(model.title.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim().slice(0,110)||'Schedule')+ext;
+        a.href=URL.createObjectURL(new Blob([xml],{type:xer?'text/plain;charset=utf-8':'application/xml;charset=utf-8'}));
         a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
       }
       dlg.close();
