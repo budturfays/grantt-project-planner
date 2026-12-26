@@ -22,6 +22,7 @@ deskStyle.rel='stylesheet';deskStyle.href=new URL('./field-center.css',import.me
 document.head.append(deskStyle);
 import {editCalendars} from './task-calendars.mjs';
 import {openCash} from './cash-flow.mjs';
+import {chartWindow,miniMap} from './workspace-tools.mjs';
 import {mountDeskTools} from './desk-tools.mjs';
 import {mountColumns} from './column-picker.mjs';
 import {overlaySVG,bindOverlay} from './schedule-overlay.mjs';
@@ -152,6 +153,7 @@ function syncSharedScroll(){
   grid.querySelector('.sheet-body').scrollLeft=offset;
 }
 let jumpCache;
+const mountBars=chartWindow(board,grid,()=>{jumpCache=null;updateBarJumps()});
 function updateBarJumps(){
   const chart=grid.querySelector('.chart-body');
   if(!chart)return;
@@ -403,6 +405,7 @@ compactView.addEventListener('change',positionPlanningButtons);
 const templates=mountTemplates({now:NOW,apply:(next,start)=>replaceSchedule(next,start)});
 const views=mountSavedViews({read:()=>({
   view,density,boardFilter,query,scale,span,zoom,origin,fitted,dateSort,collapsed:[...collapsed],
+  layout:columns.layout(view==='list'?'list':'gantt'),
   fields:columns.fields(view==='list'?'list':'gantt').map(([key])=>key)
 }),apply:applySavedView});
 function applySavedView(settings){
@@ -411,6 +414,7 @@ function applySavedView(settings){
   }
   if(['gantt','list','timeline'].includes(settings.view)){
     view=settings.view;
+    if(settings.layout)columns.restoreLayout(view==='list'?'list':'gantt',settings.layout);
     if(Array.isArray(settings.fields))columns.setFields(view==='list'?'list':'gantt',settings.fields);
     boardFilter=settings.boardFilter??'all';query=settings.query??'';
     $('#search').value=query;
@@ -608,6 +612,30 @@ function restoreEdit(redo,count=1){
   toast(redo?'ทำซ้ำการแก้ไขแล้ว':'ย้อนการแก้ไขแล้ว');
 }
 const backupKey='history:'+documentKey+':';
+const saveInfo=document.createElement('button');
+saveInfo.className='layer-control';saveInfo.type='button';saveInfo.id='save-info';
+const mapButton=document.createElement('button');mapButton.className='layer-control';mapButton.type='button';
+mapButton.textContent='Project map';toolList.append(mapButton,saveInfo);
+mapButton.onclick=()=>miniMap(plan.rows,selected,id=>{
+  const row=plan.index.get(id);
+  if(!row)return;
+  for(let p=row.parent;p;p=p.parent)collapsed.delete(p.task.id);
+  selected=id;query='';$('#search').value='';boardFilter='all';
+  if(view==='list')view='gantt';
+  render(id);revealBar(row);
+  const el=rowElement(id);
+  if(el)board.scrollTop+=el.getBoundingClientRect().top-board.getBoundingClientRect().top-board.clientHeight/2;
+});
+let sequence=0;
+function saveState(status,text){
+  saveInfo.dataset.status=status;saveInfo.textContent=text;
+  saveInfo.disabled=status!=='failed'&&status!=='warning';
+}
+saveState('idle','Local autosave');
+saveInfo.onclick=()=>{if(!busy&&loaded&&!samplePreview&&!team?.active()&&!scenario.active())persist()};
+window.addEventListener('beforeunload',e=>{
+  if(['failed','pending'].includes(saveInfo.dataset.status)){e.preventDefault();e.returnValue=true;}
+});
 function saveWithBackup(){
   const current={model,archive};
   return dbRun('readwrite',store=>{
@@ -675,15 +703,24 @@ async function persist() {
   captureEdit();recordChanges(model);
   if(samplePreview)return;
   if(team?.active()){team.changed();return;}
-  if(!db){toast('บันทึกในเบราว์เซอร์ไม่ได้ กรุณา Export ก่อนปิดหน้า',true);return;}
+  const token=++sequence,source=model;
+  saveState('pending','Saving…');
+  let warning=false;
+  if(!db){saveState("failed","Not saved · Retry");toast('บันทึกในเบราว์เซอร์ไม่ได้ กรุณา Export ก่อนปิดหน้า',true);return;}
   try {
     try{await saveWithBackup()}catch{
+      if(token!==sequence||model!==source)return;
+      warning=true;
       await dbRun('readwrite',store=>store.put({model,archive},documentKey));
       toast('Saved without backup. Check browser storage.',true);
     }
 
+    if(token===sequence)saveState(warning?'warning':'saved',warning?'Saved without backup · Retry':'Saved locally · '+new Date().toLocaleTimeString());
   } catch {
+    if(token!==sequence)return;
+    saveState('failed','Not saved · Retry');
     toast('เบราว์เซอร์บันทึกข้อมูลไม่ได้ กรุณา Export ก่อนปิดหน้า',true);
+    return;
   }
 }
 let statusDay=NOW,profile,reportSeries,scopeId='',scopedProfile,scopeLabel,groups;
@@ -969,6 +1006,7 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       const start=(row.start-origin)*width,end=(row.end-origin+1)*width;
       bar+='<button class="bar-jump" hidden type="button" data-act="show-bar" data-id="'+esc(row.task.id)+'" data-start="'+start+'" data-end="'+end+'" title="'+esc(row.task.name+' · '+fmt(row.start))+'" aria-label="ไปยัง '+esc(row.task.name)+'">'+icon('left',15)+'</button>';
     }
+    if(axis.windowRows){axis.windowRows.push({top:top-full,bottom:top,id:row.task.id,html:bar});bar='';}
     return '<div class="chart-row'+classes(row)+'" style="height:'+full+'px;--task-center:'+task/2+'px;--phase-color:'+phaseColor(row)+'">'+bar+'</div>';
   }).join('');
   const links=[],linkBadges=[];
@@ -1109,6 +1147,7 @@ function sheetHeights(root){
   });
 }
 function redrawChart(rows,leftWidth){
+  mountBars([]);
   grid.querySelectorAll('.chart-head,.chart-body').forEach(n=>n.remove());
   if(view!=='list'){
     const base=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--day'));
@@ -1116,9 +1155,11 @@ function redrawChart(rows,leftWidth){
     grid.style.setProperty('--day',width+'px');
     const preview=scenario.projection();
     const chartRows=preview?rows.map(row=>preview.index.get(row.task.id)??row):rows;
-    const chart=gantt(chartRows,view==='timeline'?[]:sheetHeights(grid),width,{origin,span,scale,live:true,simulated:!!preview});
+    const windowRows=rows.length>=200?[]:null;
+    const chart=gantt(chartRows,view==='timeline'?[]:sheetHeights(grid),width,{origin,span,scale,live:true,windowRows,simulated:!!preview});
     grid.style.setProperty('--chart',chart.width+'px');
     grid.insertAdjacentHTML('beforeend',chart.html);
+    if(windowRows)mountBars(windowRows);
   }
   layoutFloatingNotes(grid.querySelector('.chart-body'));
   bindOverlay({board,grid,origin,span,profile,series:overlaySeries,fmt});

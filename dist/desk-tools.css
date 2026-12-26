@@ -4,8 +4,52 @@
 @media screen {
   #grid.large-plan :is(.sheet-row,.chart-row):not(:focus-within) {content-visibility:auto}
   #grid.large-plan .sheet-row:not(:focus-within) {height:var(--measured-row)}
-  html.desk-dark {background:#fff;filter:invert(.925) hue-rotate(180deg)}
-  html.desk-dark :is(img,video,dialog:modal,[popover]:popover-open) {filter:invert(.925) hue-rotate(180deg)}
+  html.desk-dark {color-scheme:dark;--ink:#e3ebf6;--muted:#b3c2d6;--line:#37475d;--desk-ink:#e3ebf6;--desk-muted:#bdcbe0;--desk-line:#37475d;--desk-action:#87bdff}
+  html.desk-dark :is(body,main,.board,.grid,.sheet-body,.chart-body,.board-frame):not(.export-stage *){background-color:#0e1726!important;color:#e2ecfa!important}
+  html.desk-dark body :is(header,.top,.commandbar,.workspace,.workspace-subbar,.planning-footer,.dialog-head,.dialog-body,dialog,[popover],.ant-modal-content,.ant-modal-header,.ant-dropdown-menu,.ant-select-dropdown,.ant-popover-inner,#floating-zoom,.mobile-row-actions,.panorama,#show-bar,#field-center nav,.sheet-head,.chart-head,thead,th,.sheet-head>span,.chart-head div,.chart-head span,.sheet-row>[data-field],.sheet-row,.row-add-actions,.sheet-note-lane,.inspector-hero,.field-stats>div):not(.export-stage *){
+    background-color:#162337!important;border-color:#354962!important;color:#dae6f7!important}
+  html.desk-dark body :is(h1,h2,h3,h4,label,strong,.txt,.field-note,.planning-caption,.task-name,.wbs,.dialog-body p,td,.ant-modal-title,.ant-dropdown-menu-title-content,.ant-select-item,.ant-btn,.ant-select-selection-item,.board-filters small):not(.export-stage *){color:#e1ebf8!important}
+  html.desk-dark body :is(input,select,textarea,button:not(.bar,.bar-control,.primary,.milestone,.phase,.row-mark,.row-edit,.quick-percent),.ant-select-selector,td):not(.export-stage *){background-color:#1c2c43!important;color:#dae8fc!important;border-color:#405371!important}
+  html.desk-dark body :is(button[aria-pressed=true],button:hover:not(.bar,.bar-control),.sheet-row.selected>[data-field],.multi-mark>[data-field],.sheet-row:focus-within>[data-field]):not(.export-stage *){background-color:#244775!important;color:#eef6ff!important}
+  html.desk-dark body .sheet-row.summary>[data-field]{background-color:color-mix(in srgb,var(--phase-color) 20%,#162337)!important}
+  html.desk-dark body :is(.chart-row,.grid,.sheet-row,td,th):not(.export-stage *){border-color:#34445b!important}
+  html.desk-dark body :is(.chart-row.summary,.chart-row.selected):not(.export-stage *){background:#1c304a!important}
+  html.desk-dark body :is(.bar-label,.phase-label):not(.export-stage *){background:#132239!important;color:#e8f2ff!important;text-shadow:none!important}
+  html.desk-dark body :is(.task-link,.view.active,.quick-percent,.row-edit,.row-mark,a):not(.export-stage *){color:#93c3ff!important}
+  html.desk-dark body :is(.risk,.overdue):not(.export-stage *){color:#ffa787!important}
+  html.desk-dark body :is(.good):not(.export-stage *){color:#64dfbc!important}
+  html.desk-dark body dialog::backdrop{background:#03081199}
+  html.desk-dark body #overview button.phase-stop{background:color-mix(in srgb,var(--phase-color) 17%,#132031)!important;border-color:#48617f!important}
+  html.desk-dark body #grid .quick-percent,html.desk-dark #grid button.row-mark{background:#233959!important;color:#c4ddff!important}
+  html.desk-dark #grid button.row-edit{background:none!important}
+  html.desk-dark #grid .bar-label{background-color:#122137!important}
+  @media (max-height:500px) and (pointer:coarse){
+    .workspace.focused .workspace-subbar{display:flex;flex-wrap:nowrap;overflow-x:auto}
+    .workspace.focused .board-filters{flex:none}
+    .workspace.focused .commandbar{padding-block:0}
+    #plan-map canvas{max-height:32dvh}
+  }
+  html.desk-dark body #overview .phase-stop :is(time,b,.phase-id){color:#bed1e9!important}
+  html.desk-dark body :is(.search,.quick-percent,.phase-meter,.field-links,.inspector-people,.planning-form,.field-table,.dialog-footer,.inspector-section,.field-options):not(.export-stage *){background:#1d304b!important;color:#d6e7ff!important;border-color:#385477!important}
+  html.desk-dark body input::placeholder{color:#b0c1d4}
+  html.desk-dark #grid .chart-row button.bar-jump{color:#bad6ff!important}
+  html.desk-dark #grid .chart-row .bar{border-color:#94afd555}
+  html.desk-dark body .mobile-toolbar{background:#162337!important;border-color:#34445b!important}
+  @media(max-width:640px){#grid .chart-row:not(.selected):not(:focus-within) .bar-jump{display:none!important}}
+  html.desk-dark .export-stage{color-scheme:light}
+  #fill-grip{position:absolute;z-index:12;transform:translate(-50%,-50%);padding:0;width:14px;height:14px;min-height:0;min-width:0;cursor:crosshair;touch-action:none;background:#1972dc!important;border:2px solid white!important;border-radius:3px;box-shadow:0 0 0 1px #37689b55}
+  #fill-grip[hidden],.show-plan #fill-grip{display:none!important}
+  #grid .fill-target{outline:2px solid #3485e9;outline-offset:-2px;background:#3083ec22!important}
+  #grid .sheet-head [data-column]:not([data-column=wbs],[data-column=task]){position:relative}
+  #grid:not(.pin-wbs) [data-column=wbs],#grid:not(.pin-task) [data-column=task]{position:relative}
+  #grid .column-edge{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;border-right:1px solid #819bbb36;z-index:3}
+  #grid .column-edge:hover,#grid .column-edge:active{border-right:2px solid #277de2}
+  #plan-map{width:min(690px,95vw)}
+  #plan-map canvas{display:block;touch-action:none;cursor:crosshair;width:100%;max-height:46dvh;border:1px solid #96aac755;border-radius:6px}
+  #plan-map select{width:100%;font:inherit;padding:8px}
+  #save-info[data-status=failed]{color:#bd3219!important;font-weight:700}
+  @media(pointer:coarse){#fill-grip{width:18px;height:18px}#grid .column-edge{width:12px}}
+  @media(prefers-reduced-motion:no-preference){.workspace .button,.workspace .view{transition:color .12s,background-color .12s,border-color .12s}}
 }
 .workspace.focused.show-plan {display:flex!important;flex-direction:column;inset:0!important;border:0;border-radius:0}
 .workspace.show-plan > :not(.board-frame,#show-bar),

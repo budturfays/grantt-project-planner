@@ -93,6 +93,24 @@ export function mountColumns({button,dialog,render,getView}){
     for(const cell of grid.querySelectorAll('.sheet-head [data-column]')){
       const key=cell.dataset.column;
       cell.title='Double-click to fit width'+(locked(key)?'':' · Drag to reorder');
+      const handle=document.createElement('i');
+      handle.className='column-edge';handle.draggable=false;
+      cell.append(handle);
+      handle.onpointerdown=e=>{
+        if(e.button!==0)return;
+        e.stopPropagation();e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        const x=e.clientX,initial=cell.getBoundingClientRect().width;
+        handle.onpointermove=ev=>handle.style.transform='translateX('+(ev.clientX-x)+'px)';
+        handle.onpointercancel=()=>{handle.style.transform='';handle.onpointermove=null};
+        handle.onpointerup=ev=>{
+          handle.onpointercancel();
+          if(Math.abs(ev.clientX-x)<4)return;
+          const fit=preferences[getView()+'Fit']??={};
+          fit[key]=Math.round(Math.max(key==='task'?115:40,Math.min(900,initial+ev.clientX-x)));
+          save();
+        };
+      };
       cell.ondblclick=e=>{
         e.preventDefault();
         const fit=preferences[getView()+'Fit']??={};
@@ -118,5 +136,11 @@ export function mountColumns({button,dialog,render,getView}){
       };
     }
   }
-  return {fields,size,setFields,available:()=>definitions,bind,pin,fittedTask};
+  const layout=view=>structuredClone({order:preferences[view+'Order']||[],fit:preferences[view+'Fit']||{},freeze:preferences[view+'Freeze']||'auto'});
+  function restoreLayout(view,data){
+    preferences[view+'Order']=Array.isArray(data.order)?data.order:[];
+    preferences[view+'Fit']=Object.fromEntries(Object.entries(data.fit||{}).filter(([,width])=>Number.isFinite(width)&&width>=40&&width<=900));
+    preferences[view+'Freeze']=['auto','wbs','none'].includes(data.freeze)?data.freeze:'auto';
+  }
+  return {fields,size,setFields,available:()=>definitions,bind,pin,fittedTask,layout,restoreLayout};
 }

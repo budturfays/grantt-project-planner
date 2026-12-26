@@ -1,4 +1,5 @@
 import {day,iso,calculate,parseDeps,depText} from './schedule.mjs';
+import {fillHandle} from './workspace-tools.mjs';
 import {planningDialog,esc} from './planning-dialog.mjs';
 
 const fail=s=>{throw Error(s)};
@@ -131,6 +132,7 @@ export function mountSheetTools({grid,anchor,read,apply,move,edit,insert,notify}
     if(!apply(tasks,state))fail('Plan changed or What-if active. Reopen the selection.');
     reset();
   }
+  fillHandle(grid,read,run,notify);
   document.addEventListener('paste',e=>{
     if(!usable(e)||!focusId||!ids().includes(focusId))return;
     const raw=e.clipboardData.getData('text/plain');if(!raw)return;
