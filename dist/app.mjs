@@ -22,6 +22,7 @@ deskStyle.rel='stylesheet';deskStyle.href=new URL('./field-center.css',import.me
 document.head.append(deskStyle);
 import {editCalendars} from './task-calendars.mjs';
 import {openCash} from './cash-flow.mjs';
+import {mountSheetWindow} from './sheet-window.mjs';
 import {chartWindow,miniMap} from './workspace-tools.mjs';
 import {mountDeskTools} from './desk-tools.mjs';
 import {mountColumns} from './column-picker.mjs';
@@ -154,6 +155,7 @@ function syncSharedScroll(){
 }
 let jumpCache;
 const mountBars=chartWindow(board,grid,()=>{jumpCache=null;updateBarJumps()});
+const sheetWindow=mountSheetWindow(board,grid);
 function updateBarJumps(){
   const chart=grid.querySelector('.chart-body');
   if(!chart)return;
@@ -1046,9 +1048,9 @@ function updateHierarchyControls(){
   action('indent').disabled=!active||position<1||!model.tasks.slice(0,position).some(t=>t.parent===active.task.parent)||
     model.tasks.slice(position,subtreeEnd(model.tasks,position)).some(t=>plan.index.get(t.id).level===MAX_LEVEL);
 }
-function sheetMarkup(rows,fields=visibleFields){
+function sheetMarkup(rows,fields=visibleFields,windowRow=null){
   const headers=fields.map(([key,label])=>'<span data-column="'+key+'" class="'+(['wbs','task','dep','lead'].includes(key)?'':'center')+'">'+label+'</span>').join('');
-  const body=rows.length?rows.map(row=>rowHTML(row,fields)).join(''):'<p class="empty">'+(query||boardFilter!=='all'?'ไม่พบงานที่ตรงกับตัวกรอง':'กด Add Phase หรือ Add Task เพื่อเริ่มแผนงาน')+'</p>';
+  const body=rows.length?rows.map(row=>windowRow?windowRow(row,rowHTML(row,fields)):rowHTML(row,fields)).join(''):'<p class="empty">'+(query||boardFilter!=='all'?'ไม่พบงานที่ตรงกับตัวกรอง':'กด Add Phase หรือ Add Task เพื่อเริ่มแผนงาน')+'</p>';
   return '<div class="sheet-head">'+headers+'</div><div class="sheet-body">'+body+'</div>';
 }
 function render(focus=null) {
@@ -1084,7 +1086,7 @@ function render(focus=null) {
   action('arrows').setAttribute('aria-pressed',arrows);
   updateOutlineControls();
   visibleFields=columns.fields(view==='timeline'?'gantt':view);
-  const table=sheetMarkup(rows);
+  const windowed=rows.length>=200&&view!=='timeline';
   const scrollX=board.scrollLeft,scrollY=board.scrollTop;
   const previousOverflow=tableOverflow;
   const natural=columns.size(plan.rows,view==='timeline'?'gantt':view,grid,board,r=>depText(r.task.deps,plan.index),compactView.matches&&density==='compact');
@@ -1102,7 +1104,9 @@ function render(focus=null) {
   }
   board.classList.toggle('unpin',view==='list');
   grid.classList.remove('large-plan');
-  grid.innerHTML=table;
+  const layoutKey=[view,density,innerWidth,board.clientWidth,leftWidth,grid.style.getPropertyValue('--fields'),getComputedStyle(board).getPropertyValue('--row')].join('|');
+  const buildRow=sheetWindow.start(windowed?layoutKey:'');
+  grid.innerHTML=sheetMarkup(rows,visibleFields,windowed?buildRow:null);
   columns.bind(grid);
   clearSheetSelection?.();
   updateHierarchyControls();
@@ -1118,16 +1122,12 @@ function render(focus=null) {
   grid.style.setProperty('--wbs-width',wbsWidth+'px');
   grid.style.setProperty('--pin-wbs',pinWbs?wbsWidth+'px':'0px');
   grid.style.setProperty('--pinned-width',(pinWbs?wbsWidth:0)+(pinTask?widthOf('task'):0)+'px');
-  redrawChart(rows,leftWidth);
-  if(rows.length>=200){
-    const cells=[...grid.querySelectorAll('.sheet-row')];
-    const bars=grid.querySelectorAll('.chart-row');
-    const heights=cells.map((el,i)=>bars[i]?.style.height||el.getBoundingClientRect().height+'px');
-    cells.forEach((el,i)=>el.style.setProperty('--measured-row',heights[i]));
-  }
+  sheetWindow.connect();
   grid.classList.toggle('large-plan',rows.length>=200);
+  redrawChart(rows,leftWidth);
   board.scrollLeft=scrollX>previousOverflow?scrollX-previousOverflow+tableOverflow:Math.min(scrollX,tableOverflow);
   board.scrollTop=scrollY;
+  if(windowed)sheetWindow.update();
   syncSharedScroll();
   board.onscroll?.();
   updateBarJumps();
@@ -1156,7 +1156,7 @@ function redrawChart(rows,leftWidth){
     const preview=scenario.projection();
     const chartRows=preview?rows.map(row=>preview.index.get(row.task.id)??row):rows;
     const windowRows=rows.length>=200?[]:null;
-    const chart=gantt(chartRows,view==='timeline'?[]:sheetHeights(grid),width,{origin,span,scale,live:true,windowRows,simulated:!!preview});
+    const chart=gantt(chartRows,view==='timeline'?[]:(sheetWindow.sizes()??sheetHeights(grid)),width,{origin,span,scale,live:true,windowRows,simulated:!!preview});
     grid.style.setProperty('--chart',chart.width+'px');
     grid.insertAdjacentHTML('beforeend',chart.html);
     if(windowRows)mountBars(windowRows);
@@ -1892,6 +1892,7 @@ mountGridEditor({grid,compactMobile:()=>compactView.matches&&density==='compact'
   if(selected===id)return;
   const old=rowElement(selected),next=rowElement(id);
   old?.classList.remove('selected');next?.classList.add('selected');
+  sheetWindow.selection(old,next);
   selected=id;updateHierarchyControls();renderOverview();
   const rows=[...grid.querySelectorAll('.sheet-row')].map(n=>plan.index.get(n.dataset.row));
   redrawChart(rows,parseFloat(grid.style.getPropertyValue('--left')));

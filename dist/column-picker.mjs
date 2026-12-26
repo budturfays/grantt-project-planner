@@ -1,3 +1,4 @@
+import {rowForRead} from './sheet-window.mjs';
 const definitions=[
  ['wbs','WBS',44],['task','Task',150],['start','Start',84],['end','End',84],
  ['milestone','Milestone',76],['progress','% Done',65],['duration','Cal. Days',80],['work','Work Days',86],
@@ -46,7 +47,7 @@ export function mountColumns({button,dialog,render,getView}){
   }
   const save=()=>{try{localStorage.setItem(storage,JSON.stringify(preferences));}catch{}render();refresh();};
   button.onclick=()=>{refresh();dialog.showModal();};
-  dialog.onchange=()=>{if(!ev.target.matches('.field-options input'))return;preferences[getView()]=[...dialog.querySelectorAll('input:checked')].map(c=>c.value);save();};
+  dialog.onchange=ev=>{if(!ev.target.matches('.field-options input'))return;preferences[getView()]=[...dialog.querySelectorAll('input:checked')].map(c=>c.value);save();};
   const presets={Planning:['wbs','task','start','end','milestone','duration','dep','float'],Progress:['wbs','task','start','end','milestone','progress','lead'],Compare:['wbs','task','start','end','progress','baseStart','baseEnd','deltaStart','deltaEnd','deltaProgress']};
   dialog.querySelector('[data-presets]').onchange=ev=>{
     const preset=presets[ev.target.value],view=getView();
@@ -115,8 +116,9 @@ export function mountColumns({button,dialog,render,getView}){
         e.preventDefault();
         const fit=preferences[getView()+'Fit']??={};
         let width=40;
-        for(const el of [cell,...grid.querySelectorAll('[data-field="'+key+'"]')]){
-          const indent=key==='task'?parseFloat(getComputedStyle(el).paddingLeft)||0:0;
+        const elements=[...grid.querySelectorAll('.sheet-row')].map(row=>rowForRead(row).querySelector('[data-field="'+key+'"]')).filter(Boolean);
+        for(const el of [cell,...elements]){
+          const indent=key==='task'?parseFloat(el.style.getPropertyValue('--indent'))||0:0;
           width=Math.max(width,pixels(el.textContent.trim())+24+(key==='task'?indent+56:0));
         }
         fit[key]=Math.min(900,width);save();

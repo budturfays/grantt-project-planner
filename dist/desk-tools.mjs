@@ -1,3 +1,4 @@
+import {dialogLabels,controlSelectors} from './dialog-language.mjs';
 import {planningDialog} from './planning-dialog.mjs';
 
 const style=document.createElement('link');
@@ -111,16 +112,21 @@ export function mountDeskTools({toolList,workspace,board,grid,setScheduleFocus,t
     'Saved views':'มุมมองที่บันทึก','View':'มุมมองที่เลือก','Apply view':'ใช้มุมมอง','Save view':'บันทึกมุมมอง','Remove saved view':'ลบมุมมอง','Row density':'ความสูงแถว','Save current as':'ชื่อมุมมอง','Compact':'กะทัดรัด','Standard':'มาตรฐาน','Comfortable':'เว้นระยะ','Freeze in Split':'ตรึงในมุมมองแบ่งจอ','None':'ไม่ตรึง','Reset to default':'คืนค่าเริ่มต้น','Done':'เสร็จสิ้น','Close':'ปิด','Cancel':'ยกเลิก','Apply':'นำไปใช้','Print / PDF':'พิมพ์ / PDF','Layout':'ตั้งค่าหน้ากระดาษ','Print layout':'รูปแบบการพิมพ์','Logo':'โลโก้','Save changes':'บันทึกการแก้ไข','Update progress':'อัปเดตความก้าวหน้า','Suggest cuts':'เสนอการลดวัน','Apply plan':'ใช้แผน','Resource leveling':'ปรับกำลังคน','Edit materials':'แก้ไขวัสดุ','All dates':'ทุกวัน','Keep entry':'เก็บรายการ','Inspection request':'ใบขอตรวจงาน','Payment milestone':'งวดชำระเงิน','+ Drawing':'+ เพิ่มแบบ','+ Material':'+ เพิ่มวัสดุ',
     'Hours':'ชั่วโมง','Owner':'ผู้รับผิดชอบ','Due':'กำหนดส่ง','Status':'สถานะ','Date':'วันที่','Finish':'วันจบ','Current':'ปัจจุบัน','Baseline':'แผนเดิม','Shift':'ส่วนต่าง','Task / item':'งาน / รายการ','Assigned':'ผู้รับงาน','Reference':'อ้างอิง','Review':'ตรวจสอบ','Action':'การแก้ไข','Reason':'สาเหตุ','Actual start':'เริ่มจริง','Actual finish':'จบจริง','Actual':'ผลจริง','Planned':'ตามแผน','Variance':'ผลต่าง','Time':'เวลา','Notes':'หมายเหตุ','Critical open':'งานวิกฤตคงเหลือ','Unassigned':'ยังไม่มอบหมาย','Changes only':'เฉพาะที่เปลี่ยน','Weeks':'สัปดาห์','From':'ตั้งแต่','Target finish':'เป้าหมายวันจบ','Trial finish':'วันจบจำลอง','Days saved':'วันที่ลดได้','Hours / person':'ชั่วโมงต่อคน','Team / person':'ทีม / บุคคล','Current finish':'วันจบปัจจุบัน','People equiv.':'จำนวนคนเทียบเท่า'
   });
+  Object.assign(labels,dialogLabels);
   const english=Object.fromEntries(Object.entries(labels).map(([a,b])=>[b,a]));
   let thai=get('thai');
   const language=button('ภาษาไทย / English',()=>{thai=!thai;save('thai',thai);translate();});
   function translate(){
     root.dataset.workspaceLanguage=thai?'th':'en';
     language.setAttribute('aria-pressed',String(thai));
-    for(const el of document.querySelectorAll('.commandbar button,.board-filters button,#planning-strip button,#schedule-menu button,#schedule-menu .tools-heading,#floating-zoom button,#show-bar button,#grid .sheet-head [data-column],dialog .dialog-head h2,dialog .dialog-footer button,dialog .planning-footer button,dialog .planning-footer .field-logo,#saved-views label,#row-density option,#saved-views button,#columns-dialog label,#columns-dialog [aria-label="Freeze columns"] option,#task-fields summary,#task-fields h3,#task-fields label,#field-center nav button,#field-center .desk-nav option,#field-center .field-form label,#field-center [data-field],#field-center thead th,#field-center .field-stats>div,#field-center [data-add]')){
+    for(const el of document.querySelectorAll(controlSelectors+',.commandbar button,.board-filters button,#planning-strip button,#schedule-menu button,#schedule-menu .tools-heading,#floating-zoom button,#show-bar button,#grid .sheet-head [data-column],dialog .dialog-head h2,dialog .dialog-footer button,dialog .planning-footer button,dialog .planning-footer .field-logo,#saved-views label,#row-density option,#saved-views button,#columns-dialog label,#columns-dialog [aria-label="Freeze columns"] option,#task-fields summary,#task-fields h3,#task-fields label,#field-center nav button,#field-center .desk-nav option,#field-center .field-form label,#field-center [data-field],#field-center thead th,#field-center .field-stats>div,#field-center [data-add]')){
+      if(el.closest('[data-checks],.field-progress,[contenteditable=true]')||el.matches('[data-row] [data-id],label:has([data-progress])'))continue;
       for(const node of el.childNodes)if(node.nodeType===3){
         const key=node.data.trim(),value=(thai?labels:english)[key];
-        if(typeof value==='string')node.data=node.data.replace(key,value);
+        if(typeof value==='string'){
+          if(el.tagName==='OPTION'&&!el.hasAttribute('value'))el.value=el.value;
+          node.data=node.data.replace(key,value);
+        }
         else if(el.id==='save-info')node.data=node.data.replace(thai?'Saved locally ·':'บันทึกในเครื่องแล้ว ·',thai?'บันทึกในเครื่องแล้ว ·':'Saved locally ·');
       }
     }
@@ -128,7 +134,7 @@ export function mountDeskTools({toolList,workspace,board,grid,setScheduleFocus,t
   translate();
   let scheduled=false;
   new MutationObserver(changes=>{
-    if(!thai||scheduled||!changes.some(c=>c.target===grid||c.target.id==='save-info'||c.target.id==='planning-strip'||c.target.closest?.('dialog')||[...c.addedNodes].some(n=>n.tagName==='DIALOG')))return;
+    if(!thai||scheduled||!changes.some(c=>c.target===grid||c.target.id==='save-info'||c.target.id==='planning-strip'||c.target.id==='sheet-tools'||c.target.closest?.('dialog')||[...c.addedNodes].some(n=>n.tagName==='DIALOG')))return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;translate()});
   }).observe(document.body,{childList:true,subtree:true});
   window.addEventListener('keydown',e=>{

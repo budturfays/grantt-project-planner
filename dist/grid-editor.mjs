@@ -1,4 +1,5 @@
 import {day,iso,depText,parseDeps,durationForWorkDays} from './schedule.mjs';
+import {ensureCells} from './sheet-window.mjs';
 import {priorities} from './task-tracking.mjs';
 import {bindPredecessorPicker} from './predecessor-picker.mjs';
 const captions={task:'Task',start:'Start',end:'End',duration:'Cal. Days',work:'Work Days',progress:'% Done',dep:'Predecessor',lead:'Lead',priority:'Priority',owners:'Assignees'};
@@ -7,7 +8,7 @@ export function mountGridEditor({grid,read,commit,notify,selectRow,compactMobile
   grid.addEventListener('focusin',e=>{const row=e.target.closest('[data-row]');if(row)selectRow(row.dataset.row);});
   function move(cell,dx,dy){
     const row=cell.closest('[data-row]'),rows=[...grid.querySelectorAll('[data-row]')];
-    const cells=n=>Array.from(n?.querySelectorAll('[data-field]')??[]);
+    const cells=n=>Array.from(ensureCells(n)?.querySelectorAll('[data-field]')??[]);
     const index=rows.indexOf(row),col=cells(row).indexOf(cell),target=rows[index+dy];
     if(!target)return;
     const n=cells(target)[col+dx]??(dx>0?cells(rows[index+1])[0]:dx<0?cells(rows[index-1]).at(-1):null);

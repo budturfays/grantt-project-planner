@@ -1,4 +1,5 @@
 import {day,iso,calculate,parseDeps,depText} from './schedule.mjs';
+import {rowForRead} from './sheet-window.mjs';
 import {fillHandle} from './workspace-tools.mjs';
 import {planningDialog,esc} from './planning-dialog.mjs';
 
@@ -73,7 +74,7 @@ export function mountSheetTools({grid,anchor,read,apply,move,edit,insert,notify}
     marked.clear();multi=false;pivot=focusId=null;field='task';if(dirty)paint();
     if(menu.matches(':popover-open'))menu.hidePopover();
   }
-  const fields=()=>[...nodes()[0]?.querySelectorAll('[data-field]')||[]].map(n=>n.dataset.field);
+  const fields=()=>[...grid.querySelectorAll('.sheet-head [data-column]')].map(n=>n.dataset.column);
   function select(e){
     const bar=e.target.closest('.bar[data-id]');
     if(bar&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!multi)return;
@@ -116,10 +117,16 @@ export function mountSheetTools({grid,anchor,read,apply,move,edit,insert,notify}
   });
   function copy(list){
     const {plan}=read();
+    const byId=new Map(nodes().map(n=>[n.dataset.row,n]));
     return list.map(id=>{
       const r=plan.index.get(id),t=r.task;
       const data={wbs:r.wbs,task:t.name,start:iso(r.start),end:iso(r.end),duration:r.duration,work:r.work,progress:r.progress==null?'':Number((100*r.progress).toFixed(6))+'%',estimate:t.estimatedHours,lead:t.lead,dep:depText(t.deps,plan.index),owners:t.owners?.join(', '),priority:t.priority,mode:t.mode};
-      return fields().map(k=>String(data[k]??grid.querySelector('[data-row="'+CSS.escape(id)+'"] [data-field="'+k+'"]')?.innerText??'').replace(/[\r\n\t]/g,' ').replace(/^([=+@-])/,"'$1")).join('\t');
+      let source;
+      const text=k=>{
+        source??=rowForRead(byId.get(id));
+        return source.querySelector('[data-field="'+k+'"]')?.textContent;
+      };
+      return fields().map(k=>String(data[k]??text(k)??'').replace(/[\r\n\t]/g,' ').replace(/^([=+@-])/,"'$1")).join('\t');
     }).join('\r\n');
   }
   const usable=e=>!document.querySelector('dialog:modal')&&!e.target.closest('input,textarea,select,[contenteditable]')&&(grid.contains(e.target)||e.target===document.body||e.target===button);
