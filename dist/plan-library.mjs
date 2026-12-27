@@ -1,7 +1,7 @@
 import {bindBackup} from './project-backup.mjs';
 import {planningDialog,esc} from './planning-dialog.mjs';
 export function library({get,put,remove,open,current,source,restore}){
-  const dlg=planningDialog('plan-library','Project library','<p>Local copies in this browser. Save another copy to keep later edits.</p><form><input aria-label="Copy name" required maxlength="120"><button class="button primary">Save copy</button></form><div class="backup-files"><button class="button" data-backup>Download backup</button><label class="button">Restore file<input data-file type="file" accept=".grantt"></label></div><small>Current project + original workbook. Unencrypted. Only restore your own .grantt files. Restore creates a new copy.</small><p role="status"></p><div data-list></div>');
+  const dlg=planningDialog('plan-library','Project library','<p>Local copies in this browser. Save another copy to keep later edits.</p><form><input aria-label="Copy name" required maxlength="120"><button class="button primary">Save copy</button></form><div class="backup-files"><button class="button" data-portfolio>Portfolio</button><button class="button" data-backup>Download backup</button><label class="button">Restore file<input data-file type="file" accept=".grantt"></label></div><small>Current project + original workbook. Unencrypted. Only restore your own .grantt files. Restore creates a new copy.</small><p role="status"></p><div data-list></div>');
   const q=s=>dlg.querySelector(s),status=q('[role=status]');
   let busy=false;
   const run=async job=>{
@@ -27,6 +27,10 @@ export function library({get,put,remove,open,current,source,restore}){
     });
     if(key&&window.confirm('Delete this saved copy permanently?'))run(async()=>{await remove(key);await refresh()});
   };
+  q('[data-portfolio]').onclick=()=>run(async()=>{
+    const [{portfolio},items]=await Promise.all([import('./portfolio.mjs'),get()]);
+    if(dlg.open)portfolio(current,items.sort((a,b)=>b.at-a.at).map(({name,model,at})=>({name,model,at})));
+  });
   bindBackup(dlg,source,restore,refresh);
   dlg.onclose=()=>dlg.remove();dlg.showModal();run(refresh);
 }
