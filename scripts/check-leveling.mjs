@@ -30,4 +30,17 @@ assert.equal(run([high,low,task('D',{mode:'Manual',manual:today+4})]).tasks[1].l
 assert.equal(run([high,low],{start:today-1}).changed,false);
 assert.equal(run([high,low],{resources:{Site:{hoursPerDay:4}}}).load.total,12);
 assert.throws(()=>run([task('cycle',{deps:[{id:'cycle',lag:0}]})]));
+assert.throws(()=>levelPlan(model,today,{count:0}));
+const later={...model,start:today+14};
+assert.equal(levelPlan(later,today).before.total,0);
+const long=levelPlan(later,today,{count:28,keepFinish:false});
+assert.equal(long.before.days[14].get('Site').hours,16);
+assert.equal(long.load.days[14].get('Site').hours,8);
+assert.equal(long.load.total,0);
+assert.equal(levelPlan(model,today,{count:7}).load.days.length,7);
+for(const key of ['actualStart','actualFinish']){
+  const result=run([high,{...low,[key]:today}]);
+  assert.equal(result.plan.index.get('B').start,today);
+  assert.equal(result.plan.index.get('A').start,today+4);
+}
 console.log('Leveling checks passed');
