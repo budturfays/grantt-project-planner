@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {day} from '../dist/schedule.mjs';
-import {summarize} from '../dist/cash-flow.mjs';
+import {summarize,projectForecast} from '../dist/cash-flow.mjs';
 const jan=day('2026-01-15'),feb=day('2026-02-21'),mar=day('2026-03-15');
 const entries=[
   {task:'A',kind:'budget',date:jan,cents:500000,category:'Materials'},
@@ -20,4 +20,17 @@ assert.deepEqual(r.series.map(m=>m.running),[0,-100000,25000]);
 assert.deepEqual(r.series.map(m=>m.forecast),[0,-50000,65000]);
 assert.equal(summarize([],[],mar).series.length,0);
 assert.equal(summarize([],[{date:jan,taskId:'A',hours:.5,rate:10.01}],mar).total.cost,501);
+const f=projectForecast(r,mar,800000,400000);
+assert.equal(f.estimate,560000);
+assert.equal(f.profit,240000);
+assert.equal(f.margin,30);
+assert.equal(f.variance,-60000);
+assert.deepEqual(f.flow,[{month:'2026-03',incoming:50000,outgoing:10000,balance:65000}]);
+const loss=projectForecast(summarize([{kind:'payment',date:feb,cents:12000},{kind:'receipt',date:mar,cents:20000}],[],jan),jan,0,100);
+assert.equal(loss.margin,null);
+assert.equal(loss.profit,-100);
+assert.equal(loss.variance,null);
+assert.equal(loss.gap,12000);
+assert.equal(loss.when,'2026-02');
+assert.throws(()=>projectForecast(r,mar,-1,0));
 console.log('Cash and cost checks passed');

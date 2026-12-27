@@ -58,6 +58,65 @@ const table=(head,rows)=>'<div class="cash-scroll"><table><thead><tr>'+head.map(
 const currency=nums=>nums.map(v=>'<td>'+money(v)+'</td>').join('');
 const dateField='type="date" min="1901-01-01" max="2199-12-31"';
 
+export function projectForecast(report,asOf,contract,remaining){
+  if(![contract,remaining].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Enter both amounts in THB.');
+  const {cost,budget,inflow,outflow}=report.total;
+  const estimate=cost+remaining,profit=contract-estimate;
+  const current=iso(asOf).slice(0,7),monthly=new Map([[current,{incoming:0,outgoing:0}]]);
+  for(const row of report.series){
+    if(!row.dueIn&&!row.dueOut)continue;
+    const month=row.date<current?current:row.date;
+    if(!monthly.has(month))monthly.set(month,{incoming:0,outgoing:0});
+    const v=monthly.get(month);
+    v.incoming+=row.dueIn;v.outgoing+=row.dueOut;
+  }
+  let balance=inflow-outflow,low=balance,when=balance<0?'Today':'';
+  const flow=Array.from(monthly,([month,{incoming,outgoing}])=>{
+    balance+=incoming-outgoing;
+    if(balance<low){low=balance;when=month}
+    return {month,incoming,outgoing,balance};
+  });
+  return {estimate,profit,margin:contract?profit/contract*100:null,variance:budget?budget-estimate:null,
+    gap:Math.max(0,-low),when,flow};
+}
+
+function forecastPanel(body,report,now,stored,commit,preview){
+  const input=(key,label)=>'<label style="display:grid;gap:5px;min-width:0">'+label+
+    '<input style="min-width:0;width:100%;box-sizing:border-box" name="'+key+'" type="number" required min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="'+
+    (Number.isSafeInteger(stored?.[key])?fixed(stored[key]):'')+'"></label>';
+  body.innerHTML='<form data-forecast><div class="planning-form">'+input('contract','Approved contract (THB)')+input('remaining','Cost to complete (THB)')+
+    '<button class="button primary" type="submit">Save forecast</button></div>'+
+    '<p class="planning-caption" data-stamp></p><p class="planning-caption">Include approved changes in the contract. Enter only costs still to incur, excluding unpaid costs already recorded. Enter 0 when complete.</p>'+
+    '<div data-profit aria-live="polite"></div><button type="button" class="button" data-export>Forecast CSV</button></form>';
+  const form=body.querySelector('form'),result=form.querySelector('[data-profit]'),download=form.querySelector('[data-export]'),stamp=form.querySelector('[data-stamp]');
+  const read=()=>({contract:Math.round(form.elements.contract.valueAsNumber*100),remaining:Math.round(form.elements.remaining.valueAsNumber*100),date:now});
+  let rows;
+  function update(dirty){
+    stamp.textContent=dirty?'Preview only · Save to keep these amounts.':stored?'Last estimate · '+iso(stored.date)+' · Actual costs update with the ledger.':'';
+    const valid=form.checkValidity(),{contract,remaining}=read();
+    download.disabled=!valid;
+    const f=projectForecast(report,now,valid?contract:0,valid?remaining:0);
+    const stats=[['Cost at completion',f.estimate],['Forecast profit',f.profit],['Budget variance',f.variance]];
+    const margin=f.margin==null?'—':f.margin.toFixed(2)+'%';
+    const head=['Month','Open receipts','Open payments','Closing cash'];
+    result.innerHTML=(valid?'<div class="cash-stats">'+stats.map(([k,v])=>'<div>'+k+'<strong>'+(v==null?'—':money(v))+'</strong></div>').join('')+
+      '<div>Profit margin<strong>'+margin+'</strong></div></div><p class="planning-caption">Actual cost + cost to complete = forecast cost. Negative budget variance means over budget.</p>':'<p>Enter both amounts to preview profit and margin.</p>')+
+      '<h3>Cash outlook</h3><p>'+(f.gap?'Largest shortfall · '+esc(f.when)+' · <b>'+money(-f.gap)+' THB</b>':'No projected deficit in recorded payments and receipts.')+'</p>'+
+      table(head,f.flow.map(r=>'<tr><td>'+r.month+'</td>'+currency([r.incoming,r.outgoing,r.balance])+'</tr>'))+
+      '<p class="planning-caption">Starts with net cash to date. Overdue items are assumed settled this month. Only open entries affect future cash. Contract and cost estimates do not create payments.</p>';
+    rows=[['As of',iso(now)],['Contract THB',fixed(contract)],['Actual cost',fixed(report.total.cost)],['Cost to complete',fixed(remaining)],
+      ...stats.map(([k,v])=>[k,v==null?'':fixed(v)]),['Profit margin',margin],['Funding gap',fixed(f.gap),f.when],[],head,...f.flow.map(r=>[r.month,...[r.incoming,r.outgoing,r.balance].map(fixed)])];
+  }
+  form.oninput=()=>update(true);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const next=read();
+    stamp.textContent=commit(next)?(preview?'Sample preview updated':'Forecast updated · '+iso(now)):'Plan changed. Reopen Cost & Cash Flow.';
+  };
+  download.onclick=()=>csv('Forecast-'+iso(now),rows);
+  update(false);
+}
+
 export function openCash(model,plan,selected,preview,save){
   const now=today(),logs=(model.timeLogs??[]).filter(l=>l.date<=now);
   let entries=model.cashEntries??[],editing=null;
@@ -86,7 +145,7 @@ export function openCash(model,plan,selected,preview,save){
       </form>
     </details>
     <div role="status" data-status></div>
-    <div class="cash-tabs">${['Monthly','Costs','Entries'].map((t,i)=>'<button class="button" data-tab="'+i+'">'+t+'</button>').join('')}</div>
+    <div class="cash-tabs" style="flex-wrap:wrap">${['Monthly','Costs','Entries','Forecast'].map((t,i)=>'<button class="button" data-tab="'+i+'">'+t+'</button>').join('')}</div>
     <section data-body></section>
   `,'<button class="button" data-months>Monthly CSV</button><button class="button" data-ledger>Entries CSV</button>');
   const q=s=>dlg.querySelector(s),form=q('#cash-form'),f=form.elements,editor=q('[data-editor]');
@@ -119,7 +178,9 @@ export function openCash(model,plan,selected,preview,save){
       '<p class="planning-caption">Open receipts '+amount(t.dueIn)+' · Open payments '+amount(t.dueOut)+' · '+overdue+' overdue'+(unpriced?' · '+unpriced+' zero-rate time logs':'')+'</p>';
     dlg.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('primary',+b.dataset.tab===tab);b.setAttribute('aria-pressed',String(+b.dataset.tab===tab))});
     const body=q('[data-body]');
-    if(tab===0){
+    if(tab===3){
+      forecastPanel(body,report,now,model.cashForecast,next=>save(entries,entries,next),preview);
+    }else if(tab===0){
       if(!series.length){body.innerHTML='<p>Add a budget, purchase, payment or client receipt to start tracking this project.</p>';return}
       const peak=Math.max(1,...series.map(r=>Math.max(r.inflow,r.outflow)));
       body.innerHTML='<p class="planning-caption"><b style="color:#087b63">Received</b> / <b style="color:#265dc1">Paid</b> · Actual cash by month</p><div class="cash-chart">'+series.map(r=>`<div title="Received ${amount(r.inflow)} · Paid ${amount(r.outflow)}"><div><i style="height:${80*r.inflow/peak}px"></i><i style="height:${80*r.outflow/peak}px"></i></div>${r.date}</div>`).join('')+'</div>'+

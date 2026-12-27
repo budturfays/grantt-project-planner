@@ -1730,9 +1730,9 @@ document.addEventListener('click',async event=>{
       if(!loaded||busy||scenario.active()){toast('Finish loading or exit What-if first.',true);break;}
       if(team?.active()){toast('Cost & Cash Flow is available in your personal plan.',true);break;}
       const source=model;
-      openCash(model,plan,selected,samplePreview,(before,next)=>{
+      openCash(model,plan,selected,samplePreview,(before,next,forecast=model.cashForecast)=>{
         if(source!==model||team?.active()||busy||(model.cashEntries??before)!==before)return false;
-        model.cashEntries=next;persist();return true;
+        model.cashEntries=next;model.cashForecast=forecast;persist();return true;
       });
       break;
     }
@@ -2005,7 +2005,7 @@ function restorePersonal(){
   render();
 }
 function teamSchedule(){
-  const {cashEntries,...schedule}=model;
+  const {cashEntries,cashForecast,...schedule}=model;
   return schedule;
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,
