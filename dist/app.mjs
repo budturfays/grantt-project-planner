@@ -692,7 +692,7 @@ function showDesk(tab){
   const source=model,signature=JSON.stringify(model);
   const unchanged=()=>source===model&&!busy&&!scenario.active()&&JSON.stringify(model)===signature;
   const local=()=>db&&!samplePreview&&!team?.active();
-  openField({model,plan,path:pathAnalysis,baseline:revisions.baseline(),tab,
+  openField({model,plan,personal:!team?.active()&&!samplePreview,path:pathAnalysis,baseline:revisions.baseline(),tab,
     apply(tasks){
       if(!unchanged())return false;
       model.tasks=tasks;render();persist();toast(samplePreview?'Preview updated':'Plan updated');return true;

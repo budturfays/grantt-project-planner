@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import {calculate,day} from '../dist/schedule.mjs';
-import {manpower,simulate} from '../dist/field-center.mjs';
+import {manpower,simulate,executiveFinance} from '../dist/field-center.mjs';
 const start=day('2027-01-04');
+const finance=executiveFinance({cashEntries:[
+  {kind:'expense',cents:120000,date:start},
+  {kind:'budget',cents:130000,date:start}
+],cashForecast:{date:start,remaining:30000,contract:200000}},start);
+for(const value of ['500.00','25.00%','1,500.00','-200.00','Estimated cost exceeds budget','Largest cash shortfall'])assert.ok(finance.includes(value),value);
+assert.match(executiveFinance({},start),/Set contract/);
+assert.match(executiveFinance({cashForecast:{contract:0,remaining:300}},start),/Forecast loss/);
 const first={id:'a',name:'Supply',mode:'Manual',manual:start,duration:3,deps:[],owners:['Team'],estimatedHours:36};
 const next={id:'b',name:'Install',mode:'Auto',deps:[{type:'FS',lag:1,id:'a'}],duration:2,owners:['Team'],estimatedHours:12};
 const model={start,tasks:[first,next],weekend:[0,6],holidays:[],resources:{Team:{hoursPerDay:8}}};

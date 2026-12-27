@@ -1,3 +1,4 @@
+import {summarize,projectForecast} from './cash-flow.mjs';
 import {executive,summary,downloadDeck} from './executive.mjs';
 import {siteDesk} from './site-records.mjs';
 import {quality,healthReport,baselineReport} from './plan-review.mjs';
@@ -36,7 +37,31 @@ export function simulate(model,cuts){
   const plan=calculate({...model,tasks});
   return {tasks,plan,end:finish(leaf(plan))};
 }
-export function openField({model,plan,path,baseline,tab,apply,history,restore}){
+export function executiveFinance(model,now){
+  const report=summarize(model.cashEntries??[],model.timeLogs??[],now);
+  const {total:t,unpriced,overdue}=report;
+  const input=model.cashForecast;
+  const ready=[input?.contract,input?.remaining].every(n=>Number.isSafeInteger(n)&&n>=0);
+  const f=projectForecast(report,now,ready?input.contract:0,ready?input.remaining:0);
+  const thb=n=>n==null?'—':span((n/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}),n<0?'risk':'');
+  const metrics=[['Budget',thb(t.budget||null)],['Actual cost',thb(t.cost)],['Forecast profit',thb(ready?f.profit:null)],
+    ['Profit margin',ready&&f.margin!=null?span(f.margin.toFixed(2)+'%',f.margin<0?'risk':''):'—'],
+    ['Cost at completion',thb(ready?f.estimate:null)],['Budget variance',thb(ready?f.variance:null)],
+    ['Net cash',thb(t.inflow-t.outflow)],['Funding gap',f.gap?span(thb(f.gap),'risk'):'—']];
+  const alerts=[];
+  if(f.gap)alerts.push('Largest cash shortfall · '+f.when);
+  if(overdue)alerts.push(overdue+' overdue cash entries');
+  if(unpriced)alerts.push(unpriced+' time logs without rates');
+  if(ready&&f.variance<0)alerts.push('Estimated cost exceeds budget');
+  if(ready&&f.profit<0)alerts.push('Forecast loss');
+  return '<div class="field-links" data-private-finance style="display:block;min-width:0;overflow-wrap:anywhere">'+
+    '<details open><summary style="cursor:pointer;font-weight:600">Financial outlook · THB · Private</summary>'+
+    note('Excluded from Print / PDF and PowerPoint. '+(ready?'Estimate dated '+stamp(input.date)+'.':'Set contract and cost to complete in Cost &amp; Cash Flow → Forecast.'))+
+    stats(metrics)+(alerts.length?note(span(alerts.join(' · '),'risk')):'')+
+    note('Cash outlook includes recorded receipts and payments only. Overdue entries fall in the current month.')+'</details></div>';
+}
+
+export function openField({model,plan,personal=false,path,baseline,tab,apply,history,restore}){
   const rows=leaf(plan),now=today(),end=finish(rows),base=new Map((baseline?.rows||[]).map(r=>[r.id,r]));
   const remaining=rows.filter(r=>r.progress!==1);
   const late=remaining.filter(r=>r.end!=null&&r.end<now);
@@ -80,7 +105,13 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
     let html='<div class="field-title"><img alt="" '+(logo?'src="'+logo+'"':'hidden')+'><div><strong>'+esc(model.title)+'</strong><small>'+tabs[tab]+' · '+iso(now)+'</small></div></div>';
     if(tab==='executive'){
       report=executive(model,plan,baseline,now,horizon);
-      html+=summary(report,{table,stats,note});
+      const urgent=late.filter(r=>r.task.actualFinish==null&&critical(r)).sort((a,b)=>a.end-b.end);
+      const focus=urgent[0];
+      const highlights='<div class="field-links">'+btn('delay','Critical overdue · '+urgent.length)+
+        btn('risk-list','Supply & approval risks · '+risks.length)+btn('recover','Recovery plan')+'</div>'+
+        (focus?note(span('Oldest critical delay · '+label(focus)+' · '+(now-focus.end)+' days overdue','risk')):'')+
+        (personal?executiveFinance(model,now):'');
+      html+=summary(report,{table,stats,note,highlights});
       buttons.insertAdjacentHTML('beforeend',btn('slides','PowerPoint',true));
     }
     html+=site.render(tab);
@@ -110,7 +141,7 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
         stats([['Baseline finish',stamp(finish(baseline?.rows||[]))],['Current finish',stamp(end)],['Late vs baseline',rows.filter(r=>gap(r)>0).length],['Overdue',late.length]])+
         table(['Task','Baseline','Current','Shift','Overdue','Path / float'],[...rows].sort((a,b)=>(gap(b)??0)-(gap(a)??0)).map(r=>[label(r),stamp(base.get(r.task.id)?.end),stamp(r.end),diff(gap(r)),late.includes(r)?span((now-r.end)+' d','risk'):'—',critical(r)?'Critical':path.float.has(r.task.id)?path.float.get(r.task.id).work+' wd':'—']))+
         note('Task delays overlap. Compare project finish dates for the net change.')+
-        '<h3>Delivery & approval risks</h3>'+table(['Task','Type','Reference','Due','Start','Review'],risks.map(x=>[label(x.r),x.type,esc(x.name),stamp(x.date),stamp(x.r.start),x.issues.join(' · ')]))+
+        '<h3 data-risk-list>Delivery & approval risks</h3>'+table(['Task','Type','Reference','Due','Start','Review'],risks.map(x=>[label(x.r),x.type,esc(x.name),stamp(x.date),stamp(x.r.start),x.issues.join(' · ')]))+
         '<div class="field-links">'+btn('recover','Recovery plan')+btn('materials','Materials')+btn('drawings','Shop drawings')+'</div>';
     }
     if(tab==='ahead'){
@@ -252,6 +283,9 @@ export function openField({model,plan,path,baseline,tab,apply,history,restore}){
       draw();
       notice(result.tested+' trials · '+(cuts.size?'Review before applying.':'No earlier valid finish found.'));
       return;
+    }
+    if(k==='risk-list'&&tab==='executive'){
+      tab='delay';draw();q('[data-risk-list]').scrollIntoView({block:'start'});return;
     }
     if(k in tabs){
       if(k===tab)return;

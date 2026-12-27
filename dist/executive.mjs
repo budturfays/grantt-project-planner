@@ -68,10 +68,10 @@ function chart(profile,points,now,expected,project){
   return svg+'</svg>';
 }
 
-export function summary(report,{table,stats,note}){
+export function summary(report,{table,stats,note,highlights=''}){
   const {horizon,metrics,detail,curve,sections,method}=report;
   return '<div class="field-form"><label>Lookahead <select data-horizon>'+[14,28].map(n=>'<option value="'+n+'" '+(n===horizon?'selected':'')+'>'+n/7+' weeks</option>').join('')+'</select></label></div>'+
-    stats(metrics)+note(detail)+(curve?'<div style="break-inside:avoid"><div style="overflow:auto">'+curve.replace('width="980" height="310"','style="width:100%;height:auto;min-width:480px;display:block"')+'</div>'+note(method)+'</div>':note('Schedule tasks with durations to show cumulative progress.'))+
+    stats(metrics)+note(detail)+highlights+(curve?'<div style="break-inside:avoid"><div style="overflow:auto">'+curve.replace('width="980" height="310"','style="width:100%;height:auto;min-width:480px;display:block"')+'</div>'+note(method)+'</div>':note('Schedule tasks with durations to show cumulative progress.'))+
     sections.map(([name,heads,data])=>'<h3>'+name+' ('+data.length+')</h3>'+table(heads,data.map(row=>row.map(esc)))).join('');
 }
 export {downloadDeck};
