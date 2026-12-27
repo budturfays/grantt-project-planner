@@ -98,7 +98,10 @@ aiPlannerButton.onclick=async()=>{
 toolList.append(aiPlannerButton);
 const shelf=document.createElement('button');
 shelf.className='layer-control team-shortcut';shelf.textContent='Project library';
-shelf.onclick=showLibrary;toolList.append(shelf);
+const homeButton=document.createElement('button');
+homeButton.className='layer-control team-shortcut';homeButton.textContent='Projects';
+homeButton.onclick=()=>showProjects();
+shelf.onclick=showLibrary;toolList.append(homeButton,shelf);
 menuSection('Planning',['project-controls','calendar','task-calendars','revisions']);
 const checkButton=document.createElement('button');
 checkButton.className='layer-control';checkButton.textContent='Schedule check';
@@ -219,7 +222,8 @@ const NOW=today();
 const pageParams=new URLSearchParams(location.search);
 const draftId=pageParams.get('aiDraft');
 const samplePreview=!draftId&&pageParams.get('sample')==='1';
-const documentKey=draftId?'ai-draft:'+draftId:'active';
+const projectId=pageParams.get('project');
+let documentKey=draftId?'ai-draft:'+draftId:!samplePreview&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(projectId)?'project:'+projectId:'active';
 $('#sample-banner').hidden=!samplePreview;
 const paths={
   settings:'<path d="M10 2h4l1 3 2 1 3-1 2 3-2 2v4l2 2-2 3-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-3 2-2v-4L2 8l2-3 3 1 2-1z"/><circle cx="12" cy="12" r="3"/>',
@@ -613,7 +617,7 @@ function restoreEdit(redo,count=1){
   render(selected);persist();rowElement(selected)?.scrollIntoView({block:'nearest'});
   toast(redo?'ทำซ้ำการแก้ไขแล้ว':'ย้อนการแก้ไขแล้ว');
 }
-const backupKey='history:'+documentKey+':';
+let backupKey='history:'+documentKey+':';
 const saveInfo=document.createElement('button');
 saveInfo.className='layer-control';saveInfo.type='button';saveInfo.id='save-info';
 const mapButton=document.createElement('button');mapButton.className='layer-control';mapButton.type='button';
@@ -644,7 +648,7 @@ window.addEventListener('beforeunload',e=>{
   if(['failed','pending'].includes(saveInfo.dataset.status)){e.preventDefault();e.returnValue=true;}
 });
 function saveWithBackup(){
-  const current={model,archive};
+  const current={model,archive,at:Date.now()};
   return dbRun('readwrite',store=>{
     const old=store.get(documentKey),cursor=store.get(backupKey);
     cursor.onsuccess=()=>{
@@ -655,6 +659,19 @@ function saveWithBackup(){
     };
     return store.put(current,documentKey);
   });
+}
+async function showProjects(create=false){
+  const source=model;
+  if(saveInfo.dataset.status==='pending'&&db){
+    await dbRun('readonly',s=>s.getKey(documentKey)).catch(()=>{});
+  }
+  const valid=()=>loaded&&db&&!busy&&!samplePreview&&!draftId&&!scenario.active()&&!team?.active()&&source===model&&
+    !['pending','failed'].includes(saveInfo.dataset.status)&&!taskDialog.open;
+  if(!valid())return toast('Finish saving and return to your personal plan first.',true);
+  try{
+    const {projectHome}=await import('./project-home.mjs');
+    await projectHome({run:dbRun,current:documentKey,model,valid,create});
+  }catch(e){toast('Unable to open Projects. '+e.message,true)}
 }
 function showLibrary(){
   if(!loaded||busy||!db||samplePreview||team?.active()||scenario.active()||draftId)return toast('Library is available in the local personal workspace.',true);
@@ -1665,6 +1682,7 @@ async function awaitNewTemplate() {
   if(await confirmNew())templates();
 }
 async function newProject() {
+  if(db&&!draftId)return showProjects(true);
   if(!await confirmNew())return;
   replaceSchedule({title:'New Project Schedule',file:'',sheet:'',blank:true,start:NOW,weekend:[0,6],holidays:[],tasks:[]},monday(NOW));
   showCalendar();
@@ -1976,7 +1994,13 @@ let savedDraft=false;
 try {
   if(!samplePreview){
     db=await dbOpen();
-    const saved=await dbRun('readonly',store=>store.get(documentKey));
+    let saved=await dbRun('readonly',store=>store.get(documentKey));
+    if(!saved?.model&&documentKey.startsWith('project:')){
+      documentKey='active';backupKey='history:active:';
+      history.replaceState(null,'',location.pathname);
+      saved=await dbRun('readonly',store=>store.get(documentKey));
+      toast('Project not found in this browser. Showing the main plan.',true);
+    }
     if(saved?.model){
       ({model,archive}=saved);selected=model.tasks[0]?.id;origin=initialDate();render();
       savedDraft=Boolean(draftId);
@@ -2010,6 +2034,9 @@ function teamSchedule(){
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,
   canApply:()=>!scenario.active()&&renameForm.hidden&&!grid.querySelector('.cell-input')&&!busy&&!board.classList.contains('dragging-bar')&&!document.querySelector('dialog[open]:not(#team-dialog):not(.docked)')});
+
+if(!draftId&&!samplePreview&&db&&!location.search&&!location.hash&&
+   await dbRun('readonly',s=>s.get('home-startup')).catch(()=>false)!==false)await showProjects();
 
 if(draftId){
   if(savedDraft)showDraftBanner();
