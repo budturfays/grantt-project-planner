@@ -190,7 +190,7 @@ export function openCash(model,plan,selected,preview,save){
       const breakdown=(heading,map,label)=>table([heading,'Budget','Cost','Remaining'],[...map].filter(([,r])=>r.budget||r.cost).map(([id,r])=>'<tr><td>'+esc(label(id))+'</td>'+currency([r.budget,r.cost,r.budget-r.cost])+'</tr>'));
       body.innerHTML='<p class="planning-caption">Actual cost includes incurred entries and labor from Time &amp; Cost through today. Payment-only entries do not increase costs.</p>'+breakdown('Category',report.cats,x=>x)+breakdown('Task',report.tasks,title);
     }else{
-      body.innerHTML=entries.length?table(['Entry','Amount','Date','Cash date','Task','Reference','Actions'],entries.slice().reverse().map(e=>`<tr><td>${types[e.kind]} · ${esc(e.category)}</td><td>${amount(e.cents)}</td><td>${iso(e.date)}</td><td>${e.kind==='budget'?'—':iso(e.paid)||'Due '+iso(e.due??e.date)}</td><td>${esc(title(e.task))}</td><td>${esc(e.note)}</td><td><button class="button" data-edit="${esc(e.id)}">Edit</button> <button class="button" data-remove="${esc(e.id)}">Delete</button></td></tr>`)):'<p>No manual entries yet.</p>';
+      body.innerHTML=entries.length?table(['Entry','Amount','Date','Cash date','Task','Reference','Actions'],entries.slice().reverse().map(e=>`<tr><td>${types[e.kind]} · ${esc(e.category)}</td><td>${amount(e.cents)}</td><td>${iso(e.date)}</td><td>${e.kind==='budget'?'—':iso(e.paid)||'Due '+iso(e.due??e.date)}</td><td>${esc(title(e.task))}</td><td>${esc(e.note)}</td><td>${e.fromBOQ?'Edit in BOQ':`<button class="button" data-edit="${esc(e.id)}">Edit</button> <button class="button" data-remove="${esc(e.id)}">Delete</button>`}</td></tr>`)):'<p>No manual entries yet.</p>';
     }
   }
   function commit(next){

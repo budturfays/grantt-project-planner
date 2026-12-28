@@ -53,7 +53,9 @@ optionsMenu.querySelector('[data-act=labor]').before(controlsButton);
 const cashButton=controlsButton.cloneNode(false);
 cashButton.dataset.act='cash-flow';
 cashButton.textContent='Cost & Cash Flow';
-controlsButton.after(cashButton);
+const boqButton=cashButton.cloneNode(false);
+boqButton.dataset.act='boq';boqButton.textContent='Bill of quantities (BOQ)';
+controlsButton.after(cashButton,boqButton);
 const toolList=optionsMenu.querySelector('.layer-controls');
 function menuSection(label,keys){
   const heading=document.createElement('div');
@@ -1744,6 +1746,21 @@ document.addEventListener('click',async event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
+    case 'boq':{
+      if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()) {
+        toast('Open a personal plan and exit What-if to edit BOQ.',true);break;
+      }
+      const source=model,signature=JSON.stringify(model);
+      try{
+        const {openBOQ}=await import('./boq.mjs');
+        openBOQ(source,plan,selected,change=>{
+          if(model!==source||signature!==JSON.stringify(model)||busy||team?.active()||scenario.active())return false;
+          if(taskDialog.open)taskDialog.close();
+          Object.assign(model,change);render();persist();return true;
+        });
+      }catch(e){toast(e.message,true)}
+      break;
+    }
     case 'cash-flow':{
       if(!loaded||busy||scenario.active()){toast('Finish loading or exit What-if first.',true);break;}
       if(team?.active()){toast('Cost & Cash Flow is available in your personal plan.',true);break;}
@@ -2029,7 +2046,7 @@ function restorePersonal(){
   render();
 }
 function teamSchedule(){
-  const {cashEntries,cashForecast,...schedule}=model;
+  const {cashEntries,cashForecast,boq,...schedule}=model;
   return schedule;
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,
