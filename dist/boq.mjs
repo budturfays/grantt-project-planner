@@ -33,6 +33,12 @@ export function estimate(lines){
 
 export function updateBOQ(model,task,lines,{budget,progress}){
   if(lines.some(l=>!l.name.trim()||!l.unit.trim()))fail('Enter an item and unit for every line.');
+  const prior=model.claims?.at(-1)?.lines??[];
+  for(const row of prior)if(row.task===task.id&&!row.archived){
+    const line=lines.find(l=>l.id===row.id);
+    if(!line||line.name!==row.name||line.unit!==row.unit||line.done<row.done)
+      fail('Keep the previously claimed item, unit and minimum installed quantity for '+row.name+'. Add new work on a separate line.');
+  }
   const x=estimate(lines),entries=model.cashEntries??[];
   if(progress&&(x.progress==null||task.actualFinish!=null&&x.progress<1))fail('Check rates or actual finish before updating progress.');
   if(budget&&entries.some(e=>e.task===task.id&&e.kind==='budget'&&!e.fromBOQ))fail('This task already has a manual budget.');
@@ -50,7 +56,7 @@ export function updateBOQ(model,task,lines,{budget,progress}){
 
 const fields=[['name','Item',180],['unit','Unit',60],['qty','BOQ qty',95],['done','Installed',95],['material','Material / unit',114],['labor','Labor / unit',105]];
 function lineHTML(line){
-  return '<tr>'+fields.map(([k,title,width],i)=>{
+  return '<tr data-line-id="'+esc(line?.id||crypto.randomUUID())+'">'+fields.map(([k,title,width],i)=>{
     const factor=i<2?1:i<4?1000:100;
     const value=line?(i<2?line[k]:line[k]/factor):i>2?0:'';
     return '<td><input aria-label="'+title+'" required style="width:100%;min-width:'+width+'px" name="'+k+'" value="'+esc(value)+'" '+
@@ -157,7 +163,7 @@ export function openBOQ(model,plan,selected,save){
     e.preventDefault();
     try{
       if(q('textarea').value.trim())fail('Append or clear the Excel rows before saving.');
-      const lines=read(),opts={budget:budget.checked&&!budget.disabled,progress:progress.checked&&!progress.disabled};
+      const lines=read().map((l,i)=>({...l,id:body.rows[i].dataset.lineId})),opts={budget:budget.checked&&!budget.disabled,progress:progress.checked&&!progress.disabled};
       const change=updateBOQ(model,choices.get(active).task,lines,opts);
       if(linked&&!opts.budget&&!window.confirm('Remove this task’s BOQ budget from Cost & Cash Flow?'))return;
       if(!save(change))fail('Plan changed. Reopen BOQ.');

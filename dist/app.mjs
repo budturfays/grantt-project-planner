@@ -55,7 +55,9 @@ cashButton.dataset.act='cash-flow';
 cashButton.textContent='Cost & Cash Flow';
 const boqButton=cashButton.cloneNode(false);
 boqButton.dataset.act='boq';boqButton.textContent='Bill of quantities (BOQ)';
-controlsButton.after(cashButton,boqButton);
+const claimButton=boqButton.cloneNode(false);
+claimButton.dataset.act='claims';claimButton.textContent='Progress claims';
+controlsButton.after(cashButton,boqButton,claimButton);
 const toolList=optionsMenu.querySelector('.layer-controls');
 function menuSection(label,keys){
   const heading=document.createElement('div');
@@ -1746,6 +1748,20 @@ document.addEventListener('click',async event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
+    case 'claims':{
+      if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()){
+        toast('Open a personal plan and exit What-if to prepare claims.',true);break;
+      }
+      const source=model,signature=JSON.stringify(model);
+      try{
+        const {openClaims}=await import('./claims.mjs');
+        openClaims(source,plan,change=>{
+          if(model!==source||signature!==JSON.stringify(model)||busy||team?.active()||scenario.active())return false;
+          Object.assign(model,change);persist();return true;
+        });
+      }catch(e){toast(e.message,true)}
+      break;
+    }
     case 'boq':{
       if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()) {
         toast('Open a personal plan and exit What-if to edit BOQ.',true);break;
@@ -2046,7 +2062,7 @@ function restorePersonal(){
   render();
 }
 function teamSchedule(){
-  const {cashEntries,cashForecast,boq,...schedule}=model;
+  const {cashEntries,cashForecast,boq,claims,...schedule}=model;
   return schedule;
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,
