@@ -1,3 +1,4 @@
+import {revisedForecast} from './variations.mjs';
 import {calculate,iso,today} from './schedule.mjs';
 import {esc,pct,planningDialog} from './planning-dialog.mjs';
 import {progressProfile} from './progress.mjs';
@@ -12,7 +13,7 @@ export function snapshot(model,now,count){
   const plan=calculate(model),profile=progressProfile(plan.rows);
   const open=plan.rows.filter(r=>!r.summary&&r.progress!==1&&r.task.actualFinish==null);
   const report=summarize(model.cashEntries??[],model.timeLogs??[],now);
-  const input=model.cashForecast;
+  const input=revisedForecast(model);
   const forecast=[input?.contract,input?.remaining].every(n=>Number.isSafeInteger(n)&&n>=0)
     ?projectForecast(report,now,input.contract,input.remaining):null;
   let hours=0,unassigned=0;

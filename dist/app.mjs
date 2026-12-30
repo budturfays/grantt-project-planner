@@ -57,7 +57,9 @@ const boqButton=cashButton.cloneNode(false);
 boqButton.dataset.act='boq';boqButton.textContent='Bill of quantities (BOQ)';
 const claimButton=boqButton.cloneNode(false);
 claimButton.dataset.act='claims';claimButton.textContent='Progress claims';
-controlsButton.after(cashButton,boqButton,claimButton);
+const voButton=boqButton.cloneNode(false);
+voButton.dataset.act='variations';voButton.textContent='Variation orders (VO)';
+controlsButton.after(cashButton,boqButton,voButton,claimButton);
 const toolList=optionsMenu.querySelector('.layer-controls');
 function menuSection(label,keys){
   const heading=document.createElement('div');
@@ -1748,6 +1750,20 @@ document.addEventListener('click',async event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
+    case 'variations':{
+      if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()){
+        toast('Open a personal plan and exit What-if to record variations.',true);break;
+      }
+      const source=model,signature=JSON.stringify(model);
+      try{
+        const {openVariations}=await import('./variations.mjs');
+        openVariations(source,plan,next=>{
+          if(source!==model||busy||scenario.active()||team?.active()||signature!==JSON.stringify(model))return false;
+          model.variations=next;persist();return true;
+        });
+      }catch(e){toast(e.message,true)}
+      break;
+    }
     case 'claims':{
       if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()){
         toast('Open a personal plan and exit What-if to prepare claims.',true);break;
@@ -2062,7 +2078,7 @@ function restorePersonal(){
   render();
 }
 function teamSchedule(){
-  const {cashEntries,cashForecast,boq,claims,...schedule}=model;
+  const {cashEntries,cashForecast,boq,claims,variations,...schedule}=model;
   return schedule;
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,

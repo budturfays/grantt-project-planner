@@ -1,3 +1,4 @@
+import {approvedChange} from './variations.mjs';
 import {day,iso,today} from './schedule.mjs';
 import {planningDialog,esc} from './planning-dialog.mjs';
 
@@ -80,23 +81,25 @@ export function projectForecast(report,asOf,contract,remaining){
     gap:Math.max(0,-low),when,flow};
 }
 
-function forecastPanel(body,report,now,stored,commit,preview){
+function forecastPanel(body,report,now,stored,commit,preview,delta){
   const input=(key,label)=>'<label style="display:grid;gap:5px;min-width:0">'+label+
     '<input style="min-width:0;width:100%;box-sizing:border-box" name="'+key+'" type="number" required min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="'+
     (Number.isSafeInteger(stored?.[key])?fixed(stored[key]):'')+'"></label>';
-  body.innerHTML='<form data-forecast><div class="planning-form">'+input('contract','Approved contract (THB)')+input('remaining','Cost to complete (THB)')+
+  body.innerHTML='<form data-forecast><div class="planning-form">'+input('contract','Base contract (THB)')+input('remaining','Cost to complete (THB)')+
     '<button class="button primary" type="submit">Save forecast</button></div>'+
-    '<p class="planning-caption" data-stamp></p><p class="planning-caption">Include approved changes in the contract. Enter only costs still to incur, excluding unpaid costs already recorded. Enter 0 when complete.</p>'+
+    '<p class="planning-caption" data-stamp></p><p class="planning-caption">Approved VO adjustment · '+amount(delta)+' THB. Exclude changes added separately in Variation orders. Enter only costs still to incur, excluding unpaid costs already recorded. Enter 0 when complete.</p>'+
     '<div data-profit aria-live="polite"></div><button type="button" class="button" data-export>Forecast CSV</button></form>';
   const form=body.querySelector('form'),result=form.querySelector('[data-profit]'),download=form.querySelector('[data-export]'),stamp=form.querySelector('[data-stamp]');
   const read=()=>({contract:Math.round(form.elements.contract.valueAsNumber*100),remaining:Math.round(form.elements.remaining.valueAsNumber*100),date:now});
   let rows;
   function update(dirty){
     stamp.textContent=dirty?'Preview only · Save to keep these amounts.':stored?'Last estimate · '+iso(stored.date)+' · Actual costs update with the ledger.':'';
-    const valid=form.checkValidity(),{contract,remaining}=read();
+    const {contract:base,remaining}=read(),contract=base+delta;
+    form.elements.contract.setCustomValidity(contract<0?'Revised contract cannot be negative.':'');
+    const valid=form.checkValidity();
     download.disabled=!valid;
     const f=projectForecast(report,now,valid?contract:0,valid?remaining:0);
-    const stats=[['Cost at completion',f.estimate],['Forecast profit',f.profit],['Budget variance',f.variance]];
+    const stats=[['Revised contract',contract],['Cost at completion',f.estimate],['Forecast profit',f.profit],['Budget variance',f.variance]];
     const margin=f.margin==null?'—':f.margin.toFixed(2)+'%';
     const head=['Month','Open receipts','Open payments','Closing cash'];
     result.innerHTML=(valid?'<div class="cash-stats">'+stats.map(([k,v])=>'<div>'+k+'<strong>'+(v==null?'—':money(v))+'</strong></div>').join('')+
@@ -104,7 +107,7 @@ function forecastPanel(body,report,now,stored,commit,preview){
       '<h3>Cash outlook</h3><p>'+(f.gap?'Largest shortfall · '+esc(f.when)+' · <b>'+money(-f.gap)+' THB</b>':'No projected deficit in recorded payments and receipts.')+'</p>'+
       table(head,f.flow.map(r=>'<tr><td>'+r.month+'</td>'+currency([r.incoming,r.outgoing,r.balance])+'</tr>'))+
       '<p class="planning-caption">Starts with net cash to date. Overdue items are assumed settled this month. Only open entries affect future cash. Contract and cost estimates do not create payments.</p>';
-    rows=[['As of',iso(now)],['Contract THB',fixed(contract)],['Actual cost',fixed(report.total.cost)],['Cost to complete',fixed(remaining)],
+    rows=[['As of',iso(now)],['Base THB',fixed(base)],['Approved VO adjustment',fixed(delta)],['Actual cost',fixed(report.total.cost)],['Cost to complete',fixed(remaining)],
       ...stats.map(([k,v])=>[k,v==null?'':fixed(v)]),['Profit margin',margin],['Funding gap',fixed(f.gap),f.when],[],head,...f.flow.map(r=>[r.month,...[r.incoming,r.outgoing,r.balance].map(fixed)])];
   }
   form.oninput=()=>update(true);
@@ -179,7 +182,7 @@ export function openCash(model,plan,selected,preview,save){
     dlg.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('primary',+b.dataset.tab===tab);b.setAttribute('aria-pressed',String(+b.dataset.tab===tab))});
     const body=q('[data-body]');
     if(tab===3){
-      forecastPanel(body,report,now,model.cashForecast,next=>save(entries,entries,next),preview);
+      forecastPanel(body,report,now,model.cashForecast,next=>save(entries,entries,next),preview,approvedChange(model));
     }else if(tab===0){
       if(!series.length){body.innerHTML='<p>Add a budget, purchase, payment or client receipt to start tracking this project.</p>';return}
       const peak=Math.max(1,...series.map(r=>Math.max(r.inflow,r.outflow)));

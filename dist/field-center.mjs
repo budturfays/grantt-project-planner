@@ -1,3 +1,4 @@
+import {revisedForecast} from './variations.mjs';
 import {summarize,projectForecast} from './cash-flow.mjs';
 import {executive,summary,downloadDeck} from './executive.mjs';
 import {siteDesk} from './site-records.mjs';
@@ -40,7 +41,7 @@ export function simulate(model,cuts){
 export function executiveFinance(model,now){
   const report=summarize(model.cashEntries??[],model.timeLogs??[],now);
   const {total:t,unpriced,overdue}=report;
-  const input=model.cashForecast;
+  const input=revisedForecast(model);
   const ready=[input?.contract,input?.remaining].every(n=>Number.isSafeInteger(n)&&n>=0);
   const f=projectForecast(report,now,ready?input.contract:0,ready?input.remaining:0);
   const thb=n=>n==null?'—':span((n/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}),n<0?'risk':'');
