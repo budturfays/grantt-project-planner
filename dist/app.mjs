@@ -61,7 +61,9 @@ const voButton=boqButton.cloneNode(false);
 voButton.dataset.act='variations';voButton.textContent='Variation orders (VO)';
 const docsButton=boqButton.cloneNode(false);
 docsButton.dataset.act='documents';docsButton.textContent='Document control';
-controlsButton.after(docsButton,cashButton,boqButton,voButton,claimButton);
+const purchaseButton=boqButton.cloneNode(false);
+purchaseButton.dataset.act='purchasing';purchaseButton.textContent='Procurement tracker';
+controlsButton.after(docsButton,purchaseButton,cashButton,boqButton,voButton,claimButton);
 const toolList=optionsMenu.querySelector('.layer-controls');
 function menuSection(label,keys){
   const heading=document.createElement('div');
@@ -717,7 +719,7 @@ function showDesk(tab){
   const source=model,signature=JSON.stringify(model);
   const unchanged=()=>source===model&&!busy&&!scenario.active()&&JSON.stringify(model)===signature;
   const local=()=>db&&!samplePreview&&!team?.active();
-  openField({model,plan,personal:!team?.active()&&!samplePreview,path:pathAnalysis,baseline:revisions.baseline(),tab,
+  openField({model,plan,purchases:local()&&!draftId?()=>purchaseButton.click():null,personal:!team?.active()&&!samplePreview,path:pathAnalysis,baseline:revisions.baseline(),tab,
     apply(tasks){
       if(!unchanged())return false;
       model.tasks=tasks;render();persist();toast(samplePreview?'Preview updated':'Plan updated');return true;
@@ -1752,6 +1754,21 @@ document.addEventListener('click',async event=>{
     case 'new-template':if(!samplePreview&&!team?.active()&&loaded)awaitNewTemplate();break;
     case 'publish-report':publisher();break;
     case 'labor':labor(selected);break;
+    case 'purchasing':{
+      if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()){
+        toast('Open a personal plan and exit What-if to track purchases.',true);break;
+      }
+      const source=model,signature=JSON.stringify(model);
+      try{
+        const {openPurchasing}=await import('./purchasing.mjs');
+        openPurchasing(source,plan,selected,change=>{
+          if(source!==model||busy||scenario.active()||team?.active()||signature!==JSON.stringify(model))return false;
+          if(taskDialog.open)taskDialog.close();
+          Object.assign(model,change);render();persist();return true;
+        });
+      }catch(e){toast(e.message,true)}
+      break;
+    }
     case 'documents':{
       if(!loaded||!db||busy||team?.active()||samplePreview||draftId||scenario.active()){
         toast('Open a personal plan and exit What-if to record documents.',true);break;
@@ -2095,7 +2112,7 @@ function restorePersonal(){
   render();
 }
 function teamSchedule(){
-  const {cashEntries,cashForecast,boq,claims,variations,documentLog,...schedule}=model;
+  const {cashEntries,cashForecast,boq,claims,variations,documentLog,purchaseOrders,...schedule}=model;
   return schedule;
 }
 if(!samplePreview)team=mountTeam({button:$('#team-button'),readModel:teamSchedule,applyModel:useRoomModel,restoreLocal:restorePersonal,

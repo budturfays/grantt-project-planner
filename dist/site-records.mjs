@@ -1,5 +1,6 @@
 import {day,iso} from './schedule.mjs';
 import {esc,planningDialog} from './planning-dialog.mjs';
+import {trackedMaterials} from './purchasing.mjs';
 import {deliveries} from './construction.mjs';
 import {readiness} from './site-week.mjs';
 
@@ -14,11 +15,12 @@ export function paymentState(x,now){
   if(day(x.date)<now)return 'Overdue';
   return x.received?'Partial':'Pending';
 }
-export function procurement(rows,now){
-  return rows.flatMap(r=>deliveries(r.task).map(m=>{
+export function procurement(rows,now,orders=[]){
+  const tracked=trackedMaterials(orders,now);
+  return rows.flatMap(r=>[...deliveries(r.task),...(tracked.get(r.task.id)??[])].map(m=>{
     const due=day(m.date),ordered=day(m.ordered);
     const gap=due!=null&&r.start!=null?r.start-due:null;
-    const status=m.state==='Received'?'Received':due==null?'No delivery date':due<now?'Overdue':gap<0?'After start':m.state==='To order'&&ordered!=null&&ordered<=now?'Order due':'Open';
+    const status=m.state==='Received'?'Received':due==null?'No delivery date':due<now?'Overdue':gap<0?'After start':m.tracked&&!m.ordered&&r.start!=null&&r.start-now<=m.lead?'PO due':m.state==='To order'&&ordered!=null&&ordered<=now?'Order due':'Open';
     return {r,m,gap,status,lead:ordered!=null&&due!=null?due-ordered:null};
   })).sort((a,b)=>(day(a.m.date)??Infinity)-(day(b.m.date)??Infinity));
 }
@@ -124,12 +126,12 @@ export function siteDesk({model,rows,now,table,stats,label,note,btn,draw,notice}
   }
   function render(tab){
     if(tab==='procurement'){
-      const items=procurement(rows,now);
-      return '<div class="field-links">'+btn('materials','Edit materials')+'</div>'+note('Sorted by delivery date. Lead and buffer use calendar days. Negative buffer means delivery after planned start.')+
+      const items=procurement(rows,now,model.purchaseOrders);
+      return '<div class="field-links">'+btn('materials','Edit materials')+'</div>'+note('Use Tools → Procurement tracker for requests and receipts. Sorted by delivery date. Lead and buffer use calendar days. Negative buffer means delivery after planned start.')+
         table(['Task','Material / PO','Order','Delivery','Lead (d)','Start','Buffer (d)','State','Review'],items.map(({r,m,lead,gap,status})=>[label(r),esc(m.item),esc(m.ordered||'—'),esc(m.date||'—'),lead??'—',iso(r.start)||'—',gap??'—',esc(m.state),status]));
     }
     if(tab==='meeting'){
-      const risks=readiness(rows,now,model.documentLog).filter(x=>x.issues.length||x.date!=null&&x.date<=now+7);
+      const risks=readiness(rows,now,model.documentLog,model.purchaseOrders).filter(x=>x.issues.length||x.date!=null&&x.date<=now+7);
       const open=all('inspection').filter(({x})=>x.state!=='Passed');
       const recent=all('daily').filter(({x})=>day(x.date)>=now-6&&day(x.date)<=now);
       const late=rows.filter(r=>r.progress!==1&&r.task.actualFinish==null&&r.end!=null&&r.end<now);

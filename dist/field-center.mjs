@@ -62,7 +62,7 @@ export function executiveFinance(model,now){
     note('Cash outlook includes recorded receipts and payments only. Overdue entries fall in the current month.')+'</details></div>';
 }
 
-export function openField({model,plan,personal=false,path,baseline,tab,apply,history,restore}){
+export function openField({model,plan,purchases,personal=false,path,baseline,tab,apply,history,restore}){
   const rows=leaf(plan),now=today(),end=finish(rows),base=new Map((baseline?.rows||[]).map(r=>[r.id,r]));
   const remaining=rows.filter(r=>r.progress!==1);
   const late=remaining.filter(r=>r.end!=null&&r.end<now);
@@ -74,7 +74,7 @@ export function openField({model,plan,personal=false,path,baseline,tab,apply,his
   const pins=[ref,...list.map((_,i)=>i).reverse().filter(i=>i!==ref).slice(0,2)];
   const teams=[...new Set([...Object.keys(model.resources??{}),...rows.flatMap(r=>(r.task.owners??[]).map(x=>x.trim())).filter(Boolean),'Unassigned'])];
   let changed=false,team=null;
-  const risks=readiness(rows,now,model.documentLog).filter(x=>x.issues.length);
+  const risks=readiness(rows,now,model.documentLog,model.purchaseOrders).filter(x=>x.issues.length);
   const dlg=planningDialog('field-center','Project desk',
     '<select class="desk-nav" aria-label="Project tool">'+Object.entries(tabs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>'+
     '<nav aria-label="Project tools">'+Object.entries(tabs).map(([k,v])=>btn(k,v)).join('')+'</nav><section></section>',
@@ -115,9 +115,10 @@ export function openField({model,plan,personal=false,path,baseline,tab,apply,his
       html+=summary(report,{table,stats,note,highlights});
       buttons.insertAdjacentHTML('beforeend',btn('slides','PowerPoint',true));
     }
+    if(tab==='procurement'&&purchases)html+='<div class="field-links">'+btn('purchases','Procurement tracker',true)+'</div>';
     html+=site.render(tab);
     if(site.drafts.size)buttons.insertAdjacentHTML('beforeend',btn('save','Save changes',true));
-    if(tab==='weekly')html+=weekly(rows,now,{table,stats,label,stamp,note,critical,log:model.documentLog});
+    if(tab==='weekly')html+=weekly(rows,now,{table,stats,label,stamp,note,critical,log:model.documentLog,orders:model.purchaseOrders});
     if(tab==='drawings')html+=note('Track each revision separately. Approval due is compared with the task start.')+drawingRegister(rows);
     if(tab==='client'){
       const profile=progressProfile(plan.rows);
@@ -268,6 +269,7 @@ export function openField({model,plan,personal=false,path,baseline,tab,apply,his
     const k=e.target.closest('[data-field]')?.dataset.field;
     if(!k)return;
     if(k.startsWith('site-'))return site.action(tab,k);
+    if(k==='purchases'&&purchases){dlg.close();purchases();return}
     if(k==='level'){
       openLeveling(model,now,(_source,_signature,tasks)=>{
         if(!apply(tasks))return false;

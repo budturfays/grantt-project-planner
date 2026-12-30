@@ -25,7 +25,7 @@ export function executive(model,plan,baseline,now,horizon){
   const late=open.filter(r=>r.end!=null&&r.end<now).sort((a,b)=>a.end-b.end);
   const next=open.filter(r=>r.start!=null&&r.start<=now+horizon&&r.end>now).sort((a,b)=>a.end-b.end);
   const recent=leaves.filter(r=>[r.task.actualStart,r.task.actualFinish].some(d=>d!=null&&d>=now-6&&d<=now));
-  const risks=readiness(leaves,now,model.documentLog).filter(x=>x.issues.length);
+  const risks=readiness(leaves,now,model.documentLog,model.purchaseOrders).filter(x=>x.issues.length);
   const name=r=>r.wbs+'  '+r.task.name;
   const sections=[
     ['Actual activity · last 7 days',['Task','Actual start','Actual finish'],recent.map(r=>[name(r),date(r.task.actualStart),date(r.task.actualFinish)])],

@@ -1,5 +1,6 @@
 import {day,iso} from './schedule.mjs';
 import {esc,pct} from './planning-dialog.mjs';
+import {trackedMaterials} from './purchasing.mjs';
 import {deliveries} from './construction.mjs';
 
 const states=['Draft','Submitted','Revise','Approved'];
@@ -19,7 +20,8 @@ export function readDrawings(group){
   return [...group.querySelectorAll('.drawing-line')].map(line=>Object.fromEntries(
     [...line.querySelectorAll('[name]')].map(el=>[el.name,el.value.trim()])));
 }
-export function readiness(rows,now,log=[]){
+export function readiness(rows,now,log=[],orders=[]){
+  const tracked=trackedMaterials(orders,now);
   const docs=new Map();
   for(const x of new Map(log.map(x=>[x.id,x])).values()){
     if(!docs.has(x.task))docs.set(x.task,[]);
@@ -28,7 +30,7 @@ export function readiness(rows,now,log=[]){
   const items=[];
   for(const r of rows){
     if(r.progress===1||r.task.actualFinish!=null)continue;
-    for(const [type,records,done] of [['Material',deliveries(r.task),'Received'],['Drawing',r.task.drawings||[],'Approved'],['Document',docs.get(r.task.id)||[],'Approved']]){
+    for(const [type,records,done] of [['Material',[...deliveries(r.task),...(tracked.get(r.task.id)??[])],'Received'],['Drawing',r.task.drawings||[],'Approved'],['Document',docs.get(r.task.id)||[],'Approved']]){
       for(const m of records){
         if(m.state===done)continue;
         const date=day(m.date),issues=[];
@@ -37,6 +39,9 @@ export function readiness(rows,now,log=[]){
         if(r.start!=null&&date!=null&&date>r.start)issues.push((date-r.start)+' d after start');
         if(r.start!=null&&r.start<=now)issues.push('Start reached');
         if(type==='Document'&&m.state==='Rejected')issues.push('Rejected');
+        if(m.tracked&&['Requested','PR raised'].includes(m.state)){
+          if(r.start!=null&&r.start-now<=m.lead)issues.push('PO due');
+        }
         if(m.state==='Revise')issues.push('Revision required');
         items.push({r,type,name:type==='Document'?[m.type,m.ref,m.rev,m.title].join(' · '):m.item||[m.ref,m.rev].filter(Boolean).join(' · '),owner:m.owner||r.task.lead,
           state:m.state,date,issues});
@@ -45,13 +50,13 @@ export function readiness(rows,now,log=[]){
   }
   return items.sort((a,b)=>Number(!!b.issues.length)-Number(!!a.issues.length)||(a.date??Infinity)-(b.date??Infinity));
 }
-export function weekly(rows,now,{table,stats,label,stamp,note,critical,log}){
+export function weekly(rows,now,{table,stats,label,stamp,note,critical,log,orders}){
   const from=now-6,until=now+7,within=n=>n!=null&&n>=from&&n<=now;
   const recent=rows.filter(r=>within(r.task.actualStart)||within(r.task.actualFinish));
   const open=rows.filter(r=>r.progress!==1&&r.task.actualFinish==null);
   const late=open.filter(r=>r.end!=null&&r.end<now).sort((a,b)=>a.end-b.end);
   const upcoming=open.filter(r=>r.start!=null&&r.start<=until&&r.end!=null&&r.end>now).sort((a,b)=>a.start-b.start);
-  const risks=readiness(rows,now,log).filter(x=>x.issues.length||x.date<=until||x.r.start!=null&&x.r.start<=until);
+  const risks=readiness(rows,now,log,orders).filter(x=>x.issues.length||x.date<=until||x.r.start!=null&&x.r.start<=until);
   return note('Reporting period · '+iso(from)+' – '+iso(now)+' · Actual dates recorded on tasks. Progress is the current snapshot.')+
     stats([['Started',recent.filter(r=>within(r.task.actualStart)).length],['Finished',recent.filter(r=>within(r.task.actualFinish)).length],
       ['Overdue',late.length],['Open items to review',risks.length]])+
