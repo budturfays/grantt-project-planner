@@ -129,7 +129,7 @@ export function siteDesk({model,rows,now,table,stats,label,note,btn,draw,notice}
         table(['Task','Material / PO','Order','Delivery','Lead (d)','Start','Buffer (d)','State','Review'],items.map(({r,m,lead,gap,status})=>[label(r),esc(m.item),esc(m.ordered||'—'),esc(m.date||'—'),lead??'—',iso(r.start)||'—',gap??'—',esc(m.state),status]));
     }
     if(tab==='meeting'){
-      const risks=readiness(rows,now).filter(x=>x.issues.length||x.date!=null&&x.date<=now+7);
+      const risks=readiness(rows,now,model.documentLog).filter(x=>x.issues.length||x.date!=null&&x.date<=now+7);
       const open=all('inspection').filter(({x})=>x.state!=='Passed');
       const recent=all('daily').filter(({x})=>day(x.date)>=now-6&&day(x.date)<=now);
       const late=rows.filter(r=>r.progress!==1&&r.task.actualFinish==null&&r.end!=null&&r.end<now);

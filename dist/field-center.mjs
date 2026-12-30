@@ -74,7 +74,7 @@ export function openField({model,plan,personal=false,path,baseline,tab,apply,his
   const pins=[ref,...list.map((_,i)=>i).reverse().filter(i=>i!==ref).slice(0,2)];
   const teams=[...new Set([...Object.keys(model.resources??{}),...rows.flatMap(r=>(r.task.owners??[]).map(x=>x.trim())).filter(Boolean),'Unassigned'])];
   let changed=false,team=null;
-  const risks=readiness(rows,now).filter(x=>x.issues.length);
+  const risks=readiness(rows,now,model.documentLog).filter(x=>x.issues.length);
   const dlg=planningDialog('field-center','Project desk',
     '<select class="desk-nav" aria-label="Project tool">'+Object.entries(tabs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>'+
     '<nav aria-label="Project tools">'+Object.entries(tabs).map(([k,v])=>btn(k,v)).join('')+'</nav><section></section>',
@@ -117,7 +117,7 @@ export function openField({model,plan,personal=false,path,baseline,tab,apply,his
     }
     html+=site.render(tab);
     if(site.drafts.size)buttons.insertAdjacentHTML('beforeend',btn('save','Save changes',true));
-    if(tab==='weekly')html+=weekly(rows,now,{table,stats,label,stamp,note,critical});
+    if(tab==='weekly')html+=weekly(rows,now,{table,stats,label,stamp,note,critical,log:model.documentLog});
     if(tab==='drawings')html+=note('Track each revision separately. Approval due is compared with the task start.')+drawingRegister(rows);
     if(tab==='client'){
       const profile=progressProfile(plan.rows);
