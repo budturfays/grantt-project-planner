@@ -1,0 +1,74 @@
+"""Run after npm run build -- --domain-routing with Playwright and Chrome."""
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+import os, threading
+from playwright.sync_api import sync_playwright
+
+os.chdir(Path(__file__).resolve().parents[1] / "public")
+
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map={'.mjs':'text/javascript','.webmanifest':'application/manifest+json'}
+    def do_GET(self):
+        if self.path.split('?')[0]=='/':
+            self.path='/grantt.html'
+        super().do_GET()
+    def log_message(self,*args):
+        pass
+
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)+'/'
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome')
+    for width in [1280,390,320]:
+        context=browser.new_context(viewport={'width':width,'height':800},is_mobile=width<600,has_touch=width<600)
+        errors=[]
+        def load():
+            page=context.new_page()
+            page.on('pageerror',lambda e:errors.append(str(e)))
+            page.set_default_timeout(7000)
+            page.goto(url)
+            page.locator('.sheet-row').first.wait_for(state='attached')
+            return page
+        context.add_init_script("window.print=()=>{document.documentElement.setAttribute('data-print-test','yes')}")
+        p=load()
+        q=p.locator
+        home=q('#project-home')
+        home.wait_for()
+        print(width,'overflow',home.locator('.dialog-body').evaluate('el=>el.scrollWidth-el.clientWidth'))
+        home.locator('[data-continue]').click()
+        menu=q('#schedule-menu')
+        q('#schedule-options').click()
+        search=menu.locator('input[type=search]')
+        search.wait_for()
+        p.wait_for_timeout(200)
+        print(width,menu.bounding_box(),menu.locator('.tool-group button').count(),errors)
+        search.fill('Primavera')
+        assert menu.locator('.tool-group button:visible').count()==2
+        search.fill('nosuchtool')
+        assert menu.locator('[role=status]').first.is_visible()
+        search.press('Escape')
+        assert menu.is_visible() and search.input_value()==''
+        search.fill('ปฏิทิน')
+        assert menu.locator('[data-act=calendar]').is_visible()
+        search.fill('project desk')
+        search.press('Enter')
+        desk=q('#field-center')
+        desk.wait_for()
+        p.wait_for_timeout(200)
+        print(desk.bounding_box(),desk.locator('.dialog-body').evaluate('e=>[e.scrollWidth-e.clientWidth,e.clientHeight]'),errors)
+        assert desk.locator('nav button').count()==desk.locator('.desk-nav option').count()==22
+        keys=desk.locator('.desk-nav option').evaluate_all('opts=>opts.map(o=>o.value)')
+        assert len(set(keys))==22
+        for key in keys:
+            target=desk.locator('nav [data-field="'+key+'"]')
+            if width<641:
+                desk.locator('.desk-nav').select_option(key)
+            else:
+                target.click()
+            assert target.get_attribute('aria-pressed')=='true',key
+            assert desk.locator('section').first.inner_text().strip(),key
+        assert not errors,errors
+        context.close()
+    browser.close()
+server.shutdown()

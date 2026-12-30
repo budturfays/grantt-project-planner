@@ -24,6 +24,7 @@ import {editCalendars} from './task-calendars.mjs';
 import {openCash} from './cash-flow.mjs';
 import {mountSheetWindow} from './sheet-window.mjs';
 import {chartWindow,miniMap} from './workspace-tools.mjs';
+import {mountNavigation} from './navigation.mjs';
 import {mountDeskTools} from './desk-tools.mjs';
 import {mountColumns} from './column-picker.mjs';
 import {overlaySVG,bindOverlay} from './schedule-overlay.mjs';
@@ -127,7 +128,7 @@ toolList.append(teamTool);
 menuSection('Display',['#columns-open','date-sort','arrows','bar-labels','overlay','touch-edit']);
 function placeOptions(){
   if(!optionsMenu.matches(':popover-open'))return;
-  if(!positionPopover(optionsMenu,optionsButton,{align:'end',maxWidth:330,minWidth:Math.min(330,window.innerWidth-20),maxHeight:580}))optionsMenu.hidePopover();
+  if(!positionPopover(optionsMenu,optionsButton,{align:'end',maxWidth:792,minWidth:792,maxHeight:670}))optionsMenu.hidePopover();
 }
 optionsMenu.addEventListener('toggle',()=>{optionsButton.setAttribute('aria-expanded',optionsMenu.matches(':popover-open'));placeOptions();});
 optionsMenu.addEventListener('click',e=>{if(e.target.closest('button'))optionsMenu.hidePopover();});
@@ -648,6 +649,7 @@ mapButton.onclick=()=>miniMap(plan.rows,selected,id=>{
   if(el)board.scrollTop+=el.getBoundingClientRect().top-board.getBoundingClientRect().top-board.clientHeight/2;
 });
 let sequence=0;
+mountNavigation(optionsMenu,toolList,{homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo});
 function saveState(status,text){
   saveInfo.dataset.status=status;saveInfo.textContent=text;
   saveInfo.disabled=status!=='failed'&&status!=='warning';

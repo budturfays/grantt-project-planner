@@ -1,0 +1,99 @@
+export function mountNavigation(menu,list,{homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo}){
+  const css=document.createElement('link');
+  css.rel='stylesheet';
+  css.href=new URL('./navigation.css',import.meta.url);
+  document.head.append(css);
+
+  const search=document.createElement('input');
+  search.type='search';
+  search.autocomplete='off';
+  const header=document.createElement('div');
+  header.className='tool-search';
+  header.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>';
+  header.append(search);
+  menu.prepend(header);
+  const empty=document.createElement('div');
+  empty.setAttribute('role','status');
+  list.after(empty);
+  list.querySelectorAll('.tools-heading').forEach(el=>el.remove());
+  const aliases={
+    calendar:'ปฏิทิน', 'task-calendars':'ปฏิทินงาน', documents:'เอกสาร',purchasing:'จัดซื้อ วัสดุ',
+    boq:'ปริมาณ ราคา',claims:'เบิกงวด',variations:'งานเพิ่มลด',labor:'แรงงาน','cash-flow':'กระแสเงินสด',
+    'columns-open':'คอลัมน์',arrows:'ลูกศร',overlay:'กราฟ',activity:'ประวัติ',revisions:'แก้ไข รุ่น'
+  };
+  const remaining=new Set(list.children);
+  const groups=[];
+  function group(en,th,items){
+    const box=document.createElement('div');
+    box.className='tool-group';
+    box.setAttribute('role','group');
+    const title=document.createElement('div');
+    title.className='tool-title';
+    box.append(title);
+    const entries=[];
+    for(const item of items){
+      const node=typeof item==='string'?list.querySelector('[data-act="'+item+'"],#'+item):item;
+      if(!remaining.delete(node))continue;
+      const alias=node===deskButton?'ภาพรวมโครงการ dashboard':aliases[node.dataset.act||node.id];
+      entries.push({node,original:node.textContent,alias});
+      box.append(node);
+    }
+    groups.push({en,th,box,title,entries});
+    list.append(box);
+  }
+  group('Projects','โครงการ',[deskButton,homeButton,shelf,mapButton,aiPlannerButton,saveInfo]);
+  group('Planning','วางแผน',['project-controls',checkButton,'calendar','task-calendars','revisions','documents']);
+  group('Cost & procurement','ต้นทุนและจัดซื้อ',['boq','purchasing','labor','cash-flow','variations','claims']);
+  group('Team & exchange','ทีมและไฟล์',[teamTool,'publish-report','activity','xer-import','xer-export']);
+  group('Gantt','การแสดงผล',['columns-open','date-sort','arrows','bar-labels','overlay','touch-edit']);
+  group('More tools','เครื่องมือเพิ่มเติม',remaining);
+
+  const thai=()=>document.documentElement.dataset.workspaceLanguage==='th';
+  function filter(){
+    const words=search.value.trim().toLowerCase().split(/\s+/);
+    const matches=[];
+    for(const {en,th,box,entries} of groups){
+      box.classList.remove('tool-empty');
+      for(const {node,original,alias} of entries){
+        const label=[en,th,original,node.textContent,alias].join(' ').toLowerCase();
+        node.classList.toggle('tool-miss',!words.every(w=>label.includes(w)));
+      }
+    }
+    for(const {box,entries} of groups){
+      let visible=false;
+      for(const {node} of entries){
+        if(!node.getClientRects().length)continue;
+        visible=true;
+        if(node.matches('button:enabled'))matches.push(node);
+      }
+      box.classList.toggle('tool-empty',!visible);
+    }
+    empty.textContent=groups.every(g=>g.box.classList.contains('tool-empty'))?
+      (thai()?'ไม่พบเครื่องมือ':'No matching tools'):'';
+    return matches;
+  }
+  search.oninput=()=>{menu.scrollTop=0;filter()};
+  search.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'&&search.value){
+      e.preventDefault();e.stopPropagation();search.value='';filter();
+    }else if(e.key==='Enter'&&search.value.trim()){
+      e.preventDefault();
+      const matches=filter();
+      if(matches.length===1)matches[0].click();
+    }
+  };
+  menu.addEventListener('toggle',()=>{
+    if(!menu.matches(':popover-open'))return;
+    search.value='';
+    search.placeholder=thai()?'ค้นหาเครื่องมือ':'Find a tool';
+    search.setAttribute('aria-label',search.placeholder);
+    for(const {title,en,th,box} of groups){
+      title.textContent=thai()?th:en;
+      box.setAttribute('aria-label',title.textContent);
+    }
+    filter();
+    menu.scrollTop=0;
+    if(matchMedia('(pointer:fine)').matches)search.focus({preventScroll:true});
+  },true);
+}

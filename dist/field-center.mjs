@@ -24,6 +24,22 @@ const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
 const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
+const deskGroups=[
+  ['Overview','ภาพรวม',['overview','executive','health','ahead']],
+  ['Schedule','แผนงาน',['update','actuals','baselines','delay','recover','forecast']],
+  ['Site & costs','หน้างานและต้นทุน',['crew','materials','procurement','drawings','inspection','payment']],
+  ['Reports','รายงาน',['daily','weekly','meeting','client']],
+  ['Utilities','เครื่องมือ',['backup','keys']]
+];
+function deskNavigation(mobile){
+  const thai=document.documentElement.dataset.workspaceLanguage==='th';
+  return deskGroups.map(([en,th,keys])=>{
+    const label=thai?th:en;
+    if(mobile)return '<optgroup label="'+label+'">'+keys.map(k=>'<option value="'+k+'">'+tabs[k]+'</option>').join('')+'</optgroup>';
+    return '<div class="desk-category">'+label+'</div>'+keys.map(k=>btn(k,tabs[k])).join('');
+  }).join('');
+}
+
 export function manpower(model,plan,start,count,hours,team=null){
   return Array.from({length:count},(_,i)=>{
     const date=start+i,{groups}=laborSummary(model,plan,date,date);
@@ -76,8 +92,8 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
   let changed=false,team=null;
   const risks=readiness(rows,now,model.documentLog,model.purchaseOrders).filter(x=>x.issues.length);
   const dlg=planningDialog('field-center','Project desk',
-    '<select class="desk-nav" aria-label="Project tool">'+Object.entries(tabs).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>'+
-    '<nav aria-label="Project tools">'+Object.entries(tabs).map(([k,v])=>btn(k,v)).join('')+'</nav><section></section>',
+    '<select class="desk-nav" aria-label="Project tool">'+deskNavigation(true)+'</select>'+
+    '<nav aria-label="Project tools">'+deskNavigation(false)+'</nav><section></section>',
     '<span role="status"></span><div data-buttons></div>');
   const q=s=>dlg.querySelector(s),panel=q('section'),status=q('[role=status]'),buttons=q('[data-buttons]');
   const settings={paper:'A4',orientation:'landscape',scale:100,title:'',client:'',revision:'',prepared:'',checked:'',approved:''};

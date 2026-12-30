@@ -1,0 +1,64 @@
+#schedule-menu {
+  container-type:inline-size;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:0 10px 10px;
+}
+#schedule-menu .tool-search {
+  display:flex;align-items:center;gap:9px;position:sticky;top:0;z-index:3;
+  background:inherit;background-color:white;color:#546a86;
+  border-bottom:1px solid #dce4ee;padding:6px 7px;
+}
+#schedule-menu .tool-search:focus-within {border-color:#2673d4}
+#schedule-menu .tool-search input {
+  flex:1;min-width:0;height:36px;padding:0;color:#20364e;background:transparent;
+  font:inherit;font-size:16px;outline:none;border:none;box-shadow:none
+}
+#schedule-menu .layer-controls {grid-template-columns:minmax(0,1fr);gap:0 16px;align-items:start}
+#schedule-menu .tool-group {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;
+  padding:8px 0;border-bottom:1px solid #e3eaf2;
+}
+#schedule-menu .tool-title,#field-center .desk-category {
+  grid-column:1/-1;font-size:12px;line-height:18px;font-weight:650;
+  color:#506781;padding:2px 7px 4px
+}
+#schedule-menu .layer-controls .tool-group > :is(button,.team-shortcut) {
+  grid-column:auto;width:100%;white-space:normal;overflow-wrap:anywhere;
+  min-height:38px;font-size:13px;line-height:1.3;text-align:left;
+}
+#schedule-menu .layer-controls .tool-group .team-shortcut::after {content:none}
+#schedule-menu .tool-miss,#schedule-menu .tool-empty {display:none!important}
+#schedule-menu [role=status]:not(:empty) {padding:16px 8px}
+@container (min-width:690px) {
+  #schedule-menu .layer-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #schedule-menu .tool-search input {font-size:14px}
+  #schedule-menu .layer-controls .tool-group > button {min-height:34px}
+}
+@media screen and (min-width:641px) {
+  #field-center .desk-category {display:none}
+}
+@media screen and (min-width:960px) {
+  #field-center.planning-dialog {width:min(1160px,97vw)}
+  #field-center .dialog-body {
+    display:grid;grid-template-columns:184px minmax(0,1fr);align-items:start;
+    padding:0 18px 0 0;gap:18px;scrollbar-gutter:stable
+  }
+  #field-center .dialog-body > section {min-width:0;padding-bottom:18px}
+  #field-center .dialog-body nav {
+    display:block;max-height:calc(94dvh - 154px);padding:0 8px 12px;
+    background:#f7f9fc;border:0;border-right:1px solid #dce4ef;
+    scrollbar-width:thin;overscroll-behavior:contain
+  }
+  #field-center nav .desk-category {display:block;padding-top:14px}
+  #field-center nav button {
+    display:flex;justify-content:flex-start;width:100%;min-height:34px;
+    padding:6px 9px;border:0;border-radius:5px;text-align:left;color:#263f59
+  }
+  #field-center nav button:hover {background:#edf2f9}
+  #field-center nav button[aria-pressed=true] {background:#e1edff;color:#124fa7}
+}
+.desk-dark #schedule-menu .tool-search,.desk-dark #field-center .dialog-body nav {background:#192738;color:#cedbec}
+.desk-dark #schedule-menu .tool-search input,.desk-dark #schedule-menu .tool-title,
+.desk-dark #field-center nav :is(button,.desk-category) {color:#cfdef0}
+.desk-dark #field-center nav button:is(:hover,[aria-pressed=true]) {background:#254474;color:white}
