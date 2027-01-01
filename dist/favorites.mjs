@@ -1,3 +1,5 @@
+import {positionPopover} from './popover-layout.mjs';
+
 const storageKey='grantt.tools.favorites.v1';
 
 export function mountFavorites({menu,header,search,recent,groups,deskTabs,showDesk,thai,
@@ -34,13 +36,73 @@ export function mountFavorites({menu,header,search,recent,groups,deskTabs,showDe
   const tr=(en,th)=>thai()?th:en;
   let pins=[],available=[],temporary=false;
 
-  function open(){
+  function readPins(){
     if(!temporary){
       try{
         const data=JSON.parse(localStorage.getItem(storageKey));
         pins=Array.isArray(data)?[...new Set(data.filter(k=>tools.has(k)))]:[];
       }catch{pins=[]}
     }
+  }
+
+  const trigger=document.createElement('button');
+  trigger.type='button';
+  trigger.id='quick-favorites';
+  trigger.className='button';
+  trigger.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l3 6.1 6.8 1-4.9 4.8 1.2 6.8-6.1-3.2-6.1 3.2 1.2-6.8-4.9-4.8 6.8-1z"/></svg>';
+  document.querySelector('#schedule-options').before(trigger);
+  const quick=document.createElement('div');
+  quick.id='favorite-shortcuts';
+  quick.popover='auto';
+  quick.setAttribute('role','group');
+  document.body.append(quick);
+  trigger.popoverTargetElement=quick;
+  trigger.setAttribute('aria-controls',quick.id);
+  function visiblePins(){
+    return pins.filter(key=>{
+      const el=tools.get(key).node;
+      return !el?.hidden&&!(el?.classList.contains('touch-edit-toggle')&&matchMedia('(pointer:fine) and (min-width:641px)').matches);
+    });
+  }
+  function refresh(){
+    readPins();
+    trigger.hidden=!visiblePins().length;
+    trigger.title=tr('Favorites','รายการโปรด');
+    trigger.setAttribute('aria-label',trigger.title);
+    quick.setAttribute('aria-label',trigger.title);
+    if(quick.matches(':popover-open'))quick.hidePopover();
+  }
+  function place(){
+    if(quick.matches(':popover-open')&&!positionPopover(quick,trigger,{minWidth:246,maxWidth:246,maxHeight:380}))quick.hidePopover();
+  }
+  quick.addEventListener('beforetoggle',event=>{
+    if(event.newState!=='open')return;
+    readPins();
+    quick.replaceChildren();
+    for(const key of visiblePins()){
+      const item=tools.get(key);
+      const b=button(item.label(),()=>{
+        quick.hidePopover();
+        item.run();
+      });
+      b.dataset.shortcut=key;
+      b.disabled=!!item.node?.disabled;
+      const pressed=item.node?.getAttribute('aria-pressed');
+      if(pressed!=null)b.setAttribute('aria-pressed',pressed);
+      quick.append(b);
+    }
+  });
+  quick.addEventListener('toggle',place);
+  trigger.closest('.commandbar').addEventListener('scroll',place,{passive:true});
+  window.addEventListener('scroll',place,{passive:true});
+  window.addEventListener('resize',refresh);
+  window.addEventListener('storage',e=>{if(!e.key||e.key===storageKey)refresh()});
+  new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-workspace-language']});
+  menu.addEventListener('toggle',()=>{if(!menu.matches(':popover-open'))refresh()});
+  refresh();
+
+  function open(){
+    readPins();
     available=[...tools.keys()].filter(key=>{
       const {node}=tools.get(key);
       return !node||(!node.hidden&&node.getClientRects().length);
@@ -103,6 +165,7 @@ export function mountFavorites({menu,header,search,recent,groups,deskTabs,showDe
       localStorage.setItem(storageKey,JSON.stringify(pins));
       temporary=false;
     }catch{temporary=true}
+    refresh();
     draw();
     const row=[...editor.querySelectorAll('[data-pin]')].find(b=>b.dataset.pin===key);
     if(row){

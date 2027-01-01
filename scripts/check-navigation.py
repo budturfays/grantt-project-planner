@@ -37,6 +37,9 @@ with sync_playwright() as pw:
         home.wait_for()
         print(width,'overflow',home.locator('.dialog-body').evaluate('el=>el.scrollWidth-el.clientWidth'))
         home.locator('[data-continue]').click()
+        star=q('#quick-favorites')
+        assert star.is_hidden()
+        toolbar_height=q('.commandbar').bounding_box()['height']
         menu=q('#schedule-menu')
         q('#schedule-options').click()
         search=menu.locator('input[type=search]')
@@ -147,6 +150,31 @@ with sync_playwright() as pw:
         assert favorites()==['page-forecast','calendar']
         menu.locator('[data-favorite=calendar]').click()
         q('#calendar-dialog').wait_for()
+        p.keyboard.press('Escape')
+        star.wait_for()
+        assert q('.commandbar').bounding_box()['height']==toolbar_height
+        assert star.bounding_box()['x']+star.bounding_box()['width']<=width
+        star.click()
+        quick=q('#favorite-shortcuts')
+        quick.wait_for()
+        p.wait_for_timeout(120)
+        rect=quick.bounding_box()
+        assert rect['x']>=0 and rect['x']+rect['width']<=width,rect
+        assert quick.locator('button').evaluate_all('els=>els.map(e=>e.dataset.shortcut)')==favorites()
+        quick.locator('[data-shortcut=page-forecast]').click()
+        desk.wait_for()
+        assert desk.locator('.desk-nav').input_value()=='forecast'
+        p.keyboard.press('Escape')
+        star.click()
+        quick.locator('[data-shortcut=calendar]').click()
+        q('#calendar-dialog').wait_for()
+        p.keyboard.press('Escape')
+        q('#schedule-options').click()
+        toggle.click()
+        for key in ['calendar','page-forecast']:
+            menu.locator('[data-pin='+key+']').click()
+        toggle.click()
+        assert star.is_hidden()
         assert not errors,errors
         print(width,'favorites passed')
         context.close()
