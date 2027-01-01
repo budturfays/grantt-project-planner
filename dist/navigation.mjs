@@ -1,11 +1,39 @@
 import {mountFavorites} from './favorites.mjs';
 import {recentPages,clearRecentPages} from './field-center.mjs';
 
+function mountTaskSearch(){
+  const input=document.querySelector('#search');
+  const field=input.closest('.search');
+  const filters=document.querySelector('.workspace-subbar .board-filters');
+  const slot=document.createComment('desktop task search');
+  field.before(slot);
+  const mobile=matchMedia('(max-width:650px)');
+  function place(){
+    if(mobile.matches)filters.before(field);
+    else slot.after(field);
+  }
+  mobile.addEventListener('change',place);
+  place();
+  input.setAttribute('enterkeyhint','search');
+  input.addEventListener('keydown',event=>{
+    if(!mobile.matches||event.isComposing)return;
+    if(event.key!=='Escape'&&event.key!=='Enter')return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(event.key==='Escape'&&input.value){
+      input.value='';
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    input.blur();
+  });
+}
+
 export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo}){
   const css=document.createElement('link');
   css.rel='stylesheet';
   css.href=new URL('./navigation.css',import.meta.url);
   document.head.append(css);
+  mountTaskSearch();
 
   const search=document.createElement('input');
   search.type='search';

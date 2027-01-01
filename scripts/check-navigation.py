@@ -170,6 +170,36 @@ with sync_playwright() as pw:
         check_toolbar()
         assert q('.commandbar').bounding_box()['height']==toolbar_height
         assert star.bounding_box()['x']+star.bounding_box()['width']<=width
+        task_search=q('#search')
+        if width<=650:
+            rows=q('.sheet-row')
+            before=rows.count()
+            subbar=q('.workspace-subbar')
+            height=subbar.bounding_box()['height']
+            assert task_search.bounding_box()['width']>=32
+            task_search.tap()
+            assert task_search.bounding_box()['width']>=width-30
+            task_search.fill('survey')
+            task_search.press('Enter')
+            assert 0<rows.count()<before
+            assert subbar.bounding_box()['height']==height
+            assert q('.board-filters').is_visible()
+            task_search.tap()
+            task_search.fill('1.2')
+            assert 0<rows.count()<before
+            p.set_viewport_size({'width':900,'height':800})
+            q('.commandbar #search').wait_for()
+            assert task_search.input_value()=='1.2'
+            p.set_viewport_size({'width':width,'height':800})
+            q('.workspace-subbar #search').wait_for()
+            assert task_search.input_value()=='1.2'
+            task_search.tap()
+            task_search.press('Escape')
+            assert rows.count()==before and not task_search.input_value()
+            assert q('.workspace.focused').count()==1
+            check_toolbar()
+        else:
+            assert q('.commandbar #search').is_visible()
         star.click()
         quick=q('#favorite-shortcuts')
         quick.wait_for()

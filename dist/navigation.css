@@ -7,6 +7,35 @@
   .workspace .commandbar #quick-favorites:not([hidden]),
   .workspace .commandbar #schedule-options {order:-2;width:36px;min-width:36px;height:36px;flex:none;padding:0}
 }
+@media(max-width:650px){
+  .workspace .commandbar [data-act=critical] {white-space:nowrap;flex-shrink:0}
+  .workspace .workspace-subbar:has(> .search) {flex-wrap:nowrap;gap:5px}
+  .workspace .workspace-subbar > .search {
+    position:relative;display:flex;flex:0 0 36px;align-items:center;
+    min-width:0;width:36px;max-width:none;height:34px;
+    color:#31587f;border:1px solid #cad9eb;border-radius:5px;padding:0;gap:0
+  }
+  .workspace .workspace-subbar > .search i {
+    position:absolute;left:8px;pointer-events:none;display:flex
+  }
+  .workspace .workspace-subbar #search {
+    width:100%;min-width:0;height:100%;padding:0 6px 0 30px;
+    background:transparent;color:inherit;font-size:16px;outline:none;border:0
+  }
+  .workspace .workspace-subbar #search:placeholder-shown:not(:focus) {
+    padding:0;cursor:pointer
+  }
+  .workspace .workspace-subbar #search:not(:focus)::placeholder {color:transparent}
+  .workspace .workspace-subbar > .search:has(input:not(:placeholder-shown)) {
+    flex-basis:40%;border-color:#629bea;background:#edf5ff;color:#1559b3
+  }
+  .workspace .workspace-subbar > .search:focus-within {
+    flex:1 1 100%;border-color:#1766d5;box-shadow:0 0 0 1px #1766d5
+  }
+  .workspace .workspace-subbar > .search:focus-within + .board-filters {display:none}
+  .workspace .workspace-subbar > .search + .board-filters {flex:1 1 0;min-width:0}
+  .desk-dark .workspace .workspace-subbar > .search:has(input) {background:#1a2b40;color:#d3e5ff}
+}
 @media(max-width:375px){
   .workspace .commandbar .views .view i {display:none}
   .workspace .commandbar .views .view {padding-inline:4px;min-width:36px}
