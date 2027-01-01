@@ -39,6 +39,21 @@ with sync_playwright() as pw:
         home.locator('[data-continue]').click()
         star=q('#quick-favorites')
         assert star.is_hidden()
+        def check_toolbar():
+            if width>650:
+                return
+            bar=q('.commandbar').bounding_box()
+            edge=bar['x']
+            for selector in ['.view[data-value=gantt]', '.view[data-value=list]', '.view[data-value=timeline]',
+                             '.commandbar [data-act=phase]', '#quick-favorites', '#schedule-options']:
+                item=q(selector)
+                if item.is_hidden() and selector=='#quick-favorites':
+                    continue
+                box=item.bounding_box()
+                assert box and box['x']>=edge-1 and box['width']>=35, (selector,box,edge)
+                edge=box['x']+box['width']
+                assert edge<=bar['x']+bar['width']+1, (selector,edge,bar)
+        check_toolbar()
         toolbar_height=q('.commandbar').bounding_box()['height']
         menu=q('#schedule-menu')
         q('#schedule-options').click()
@@ -152,6 +167,7 @@ with sync_playwright() as pw:
         q('#calendar-dialog').wait_for()
         p.keyboard.press('Escape')
         star.wait_for()
+        check_toolbar()
         assert q('.commandbar').bounding_box()['height']==toolbar_height
         assert star.bounding_box()['x']+star.bounding_box()['width']<=width
         star.click()

@@ -4,7 +4,12 @@
 }
 #quick-favorites[hidden] {display:none!important}
 @media(max-width:650px){
-  .workspace .commandbar #quick-favorites:not([hidden]) {width:36px;height:36px}
+  .workspace .commandbar #quick-favorites:not([hidden]),
+  .workspace .commandbar #schedule-options {order:-2;width:36px;min-width:36px;height:36px;flex:none;padding:0}
+}
+@media(max-width:375px){
+  .workspace .commandbar .views .view i {display:none}
+  .workspace .commandbar .views .view {padding-inline:4px;min-width:36px}
 }
 #favorite-shortcuts {
   position:fixed;inset:auto;margin:0;padding:5px;overflow:auto;overscroll-behavior:contain;
