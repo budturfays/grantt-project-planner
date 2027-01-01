@@ -36,6 +36,37 @@
   #schedule-menu .desk-recent span {padding-left:7px}
   #schedule-menu .desk-recent .clear-recent {grid-row:1;grid-column:2}
 }
+#schedule-menu.editing-favorites > :not(.tool-search,.favorite-editor),
+#schedule-menu:not(.editing-favorites) .favorite-editor {display:none!important}
+#schedule-menu :is(.favorite-toggle,.favorite-strip button,.pin-list button) {
+  background:transparent;border:0;border-radius:5px;box-shadow:none;color:#215bae;
+  font:inherit;font-size:13px;min-height:36px;cursor:pointer;padding:5px 8px;
+  display:inline-flex;align-items:center;justify-content:center;text-align:left;
+  min-width:36px;white-space:normal;overflow-wrap:anywhere
+}
+#schedule-menu .favorite-toggle {flex:none}
+#schedule-menu :is(.favorite-toggle,.favorite-strip button,.pin-list button):hover,
+#schedule-menu .favorite-strip button[aria-pressed=true] {background:#e8f1ff}
+#schedule-menu .favorite-strip:not([hidden]) {
+  display:flex;flex-wrap:wrap;gap:3px;align-items:center;padding:5px 7px;border-bottom:1px solid #dce4ee
+}
+#schedule-menu .favorite-strip strong {color:#506781;font-size:12px;margin-right:7px}
+#schedule-menu .favorite-editor .tool-title {padding:10px 7px 4px}
+#schedule-menu .pin-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}
+#schedule-menu .pin-list.pinned {grid-template-columns:minmax(0,1fr);padding-bottom:7px;border-bottom:1px solid #dce4ee}
+#schedule-menu .pin-list > div {display:flex;align-items:center}
+#schedule-menu .pin-list button[data-pin] {flex:1;justify-content:flex-start;gap:9px;color:#253c54}
+#schedule-menu .pin-list button[data-pin]::before {content:'☆';font-size:18px;color:#60758c}
+#schedule-menu .pin-list button[aria-pressed=true]::before {content:'★';color:#b97307}
+#schedule-menu .pin-list button:not([data-pin]) {font-size:18px}
+#schedule-menu .pin-list button:disabled {opacity:.32;cursor:default}
+.desk-dark #schedule-menu :is(.favorite-toggle,.favorite-strip strong,.favorite-strip button,.pin-list button) {color:#d1e5ff}
+.desk-dark #schedule-menu :is(.favorite-toggle,.favorite-strip button,.pin-list button):hover,
+.desk-dark #schedule-menu .favorite-strip button[aria-pressed=true] {background:#254474}
+@container (max-width:490px) {
+  #schedule-menu .pin-list {grid-template-columns:minmax(0,1fr)}
+  #schedule-menu .pin-list button {min-height:41px;min-width:41px}
+}
 #schedule-menu .tool-group {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;
   padding:8px 0;border-bottom:1px solid #e3eaf2;

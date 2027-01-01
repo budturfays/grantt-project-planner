@@ -1,3 +1,4 @@
+import {mountFavorites} from './favorites.mjs';
 import {recentPages,clearRecentPages} from './field-center.mjs';
 
 export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo}){
@@ -99,6 +100,10 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
   pages.setAttribute('role','group');
   pages.hidden=true;
   list.append(pages);
+  const favoriteKeys=new Map([[deskButton,'desk'],[homeButton,'projects'],[shelf,'library'],
+    [aiPlannerButton,'planner'],[checkButton,'check'],[teamTool,'team'],[mapButton,'map']]);
+  const favorites=mountFavorites({menu,header,search,recent,groups,deskTabs,showDesk,thai,
+    favoriteKeys,keywords,saveInfo,reset:()=>{search.value='';filter();menu.scrollTop=0}});
   let results=[];
   function findPages(words){
     pages.replaceChildren();
@@ -129,6 +134,7 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
   }
   function filter(){
     const words=search.value.trim().toLowerCase().split(/\s+/);
+    favorites.strip.hidden=!!words[0]||!favorites.strip.childElementCount;
     recent.hidden=!!words[0]||!recent.childElementCount;
     const matches=[];
     for(const {en,th,box,entries} of groups){
@@ -154,9 +160,9 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
       (thai()?'ไม่พบเครื่องมือ':'No matching tools'):'';
     return matches;
   }
-  search.oninput=()=>{menu.scrollTop=0;filter()};
+  search.oninput=()=>{menu.scrollTop=0;if(favorites.editing())favorites.draw();else filter()};
   menu.addEventListener('keydown',e=>{
-    if(e.isComposing||!search.value.trim()||!results.length)return;
+    if(favorites.editing()||e.isComposing||!search.value.trim()||!results.length)return;
     const index=results.indexOf(e.target);
     if(e.target!==search&&index<0)return;
     if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
@@ -167,6 +173,14 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
   });
   search.onkeydown=e=>{
     if(e.isComposing)return;
+    if(favorites.editing()){
+      if(e.key==='Enter')e.preventDefault();
+      if(e.key==='Escape'){
+        e.preventDefault();e.stopPropagation();
+        if(search.value){search.value='';favorites.draw()}else favorites.close();
+      }
+      return;
+    }
     if(e.key==='Escape'&&search.value){
       e.preventDefault();e.stopPropagation();search.value='';filter();
     }else if(e.key==='Enter'&&search.value.trim()){
@@ -177,6 +191,7 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
   };
   menu.addEventListener('toggle',()=>{
     if(!menu.matches(':popover-open'))return;
+    menu.classList.remove('editing-favorites');
     search.value='';
     renderRecent();
     search.placeholder=thai()?'ค้นหาเครื่องมือหรือรายงาน':'Find a tool or report';
@@ -186,6 +201,7 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
       box.setAttribute('aria-label',title.textContent);
     }
     filter();
+    favorites.open();
     menu.scrollTop=0;
     if(matchMedia('(pointer:fine)').matches)search.focus({preventScroll:true});
   },true);

@@ -13,6 +13,7 @@ export function mountDeskTools({toolList,workspace,board,grid,setScheduleFocus,t
   const button=(label,run,parent=toolList)=>{
     const b=document.createElement('button');
     b.type='button';b.textContent=label;b.onclick=run;b.className='layer-control';parent.append(b);
+    if(parent===toolList)b.dataset.favoriteKey=label;
     return b;
   };
   let presenting=false,focused;
