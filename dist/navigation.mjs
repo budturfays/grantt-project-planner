@@ -1,4 +1,4 @@
-export function mountNavigation(menu,list,{homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo}){
+export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo}){
   const css=document.createElement('link');
   css.rel='stylesheet';
   css.href=new URL('./navigation.css',import.meta.url);
@@ -49,6 +49,48 @@ export function mountNavigation(menu,list,{homeButton,deskButton,shelf,aiPlanner
   group('More tools','เครื่องมือเพิ่มเติม',remaining);
 
   const thai=()=>document.documentElement.dataset.workspaceLanguage==='th';
+  const keywords={
+    executive:'ผู้บริหาร', weekly:'รายงานประจำสัปดาห์ รายงานรายสัปดาห์',
+    meeting:'ประชุมหน้างาน', daily:'รายงานประจำวัน รายงานรายวัน', inspection:'ตรวจงาน ตรวจสอบ',
+    procurement:'แผนจัดซื้อ จัดหา', payment:'ชำระเงิน เบิกจ่าย', health:'สุขภาพแผนงาน',
+    baselines:'เปรียบเทียบแผนฐาน', client:'รายงานลูกค้า', delay:'ล่าช้า ความล่าช้า',
+    recover:'แผนเร่งรัด', crew:'กำลังคน แรงงาน', ahead:'แผนล่วงหน้า look ahead',
+    update:'อัปเดตความก้าวหน้า', actuals:'วันที่จริง เริ่มจริง จบจริง', forecast:'คาดการณ์ มูลค่างาน',
+    materials:'วัสดุ', drawings:'แบบก่อสร้าง แบบงานระบบ', backup:'สำรองข้อมูล กู้คืน', keys:'ปุ่มลัด คีย์ลัด'
+  };
+  const pages=document.createElement('div');
+  pages.className='tool-group';
+  pages.setAttribute('role','group');
+  pages.hidden=true;
+  list.append(pages);
+  let results=[];
+  function findPages(words){
+    pages.replaceChildren();
+    pages.hidden=true;
+    if(!words[0])return [];
+    const buttons=[];
+    for(const [key,name] of Object.entries(deskTabs)){
+      if(key==='overview')continue; // Already matched by the Project desk launcher.
+      const label=(name+' '+(keywords[key]||'')).toLowerCase();
+      if(!words.every(w=>label.includes(w)))continue;
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='layer-control';
+      button.dataset.deskPage=key;
+      button.textContent=name;
+      button.onclick=()=>showDesk(key);
+      buttons.push(button);
+    }
+    if(buttons.length){
+      const title=document.createElement('div');
+      title.className='tool-title';
+      title.textContent=thai()?'หน้าในโครงการ':'Project desk';
+      pages.setAttribute('aria-label',title.textContent);
+      pages.append(title,...buttons);
+      pages.hidden=false;
+    }
+    return buttons;
+  }
   function filter(){
     const words=search.value.trim().toLowerCase().split(/\s+/);
     const matches=[];
@@ -68,11 +110,24 @@ export function mountNavigation(menu,list,{homeButton,deskButton,shelf,aiPlanner
       }
       box.classList.toggle('tool-empty',!visible);
     }
-    empty.textContent=groups.every(g=>g.box.classList.contains('tool-empty'))?
+    const direct=findPages(words);
+    matches.push(...direct);
+    results=matches;
+    empty.textContent=!direct.length&&groups.every(g=>g.box.classList.contains('tool-empty'))?
       (thai()?'ไม่พบเครื่องมือ':'No matching tools'):'';
     return matches;
   }
   search.oninput=()=>{menu.scrollTop=0;filter()};
+  menu.addEventListener('keydown',e=>{
+    if(e.isComposing||!search.value.trim()||!results.length)return;
+    const index=results.indexOf(e.target);
+    if(e.target!==search&&index<0)return;
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next=e.key==='ArrowDown'?index+1:index<0?results.length-1:index-1;
+    (results[next]||search).focus();
+  });
   search.onkeydown=e=>{
     if(e.isComposing)return;
     if(e.key==='Escape'&&search.value){
@@ -86,7 +141,7 @@ export function mountNavigation(menu,list,{homeButton,deskButton,shelf,aiPlanner
   menu.addEventListener('toggle',()=>{
     if(!menu.matches(':popover-open'))return;
     search.value='';
-    search.placeholder=thai()?'ค้นหาเครื่องมือ':'Find a tool';
+    search.placeholder=thai()?'ค้นหาเครื่องมือหรือรายงาน':'Find a tool or report';
     search.setAttribute('aria-label',search.placeholder);
     for(const {title,en,th,box} of groups){
       title.textContent=thai()?th:en;

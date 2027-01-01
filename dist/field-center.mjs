@@ -22,7 +22,7 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
+export const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
 const deskGroups=[
   ['Overview','ภาพรวม',['overview','executive','health','ahead']],

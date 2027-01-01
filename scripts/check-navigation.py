@@ -51,6 +51,30 @@ with sync_playwright() as pw:
         assert menu.is_visible() and search.input_value()==''
         search.fill('ปฏิทิน')
         assert menu.locator('[data-act=calendar]').is_visible()
+        for term,key in [('รายงานประจำวัน','daily'),('forecast','forecast'),('แผนจัดซื้อ','procurement')]:
+            search.fill(term)
+            assert menu.locator('[data-desk-page]:visible').count()==1
+            if key=='daily':
+                search.press('ArrowDown')
+                assert menu.locator('[data-desk-page=daily]:focus').count()==1
+                p.keyboard.press('Enter')
+            elif key=='forecast':
+                search.press('Enter')
+            else:
+                menu.locator('[data-desk-page=procurement]').click()
+            q('#field-center').wait_for()
+            assert q('#field-center .desk-nav').input_value()==key
+            p.keyboard.press('Escape')
+            q('#schedule-options').click()
+            search.wait_for()
+            p.wait_for_function("document.querySelector('.tool-search input').value===''")
+            assert not menu.locator('[data-desk-page]').count()
+        search.fill('dashboard')
+        assert menu.locator('.tool-group button:visible').count()==1
+        search.fill('report')
+        assert menu.locator('[data-desk-page]:visible').count()>=3
+        search.press('Enter')
+        assert menu.is_visible()
         search.fill('project desk')
         search.press('Enter')
         desk=q('#field-center')

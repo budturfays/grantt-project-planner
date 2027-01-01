@@ -16,7 +16,7 @@ import {openVariance,planningDialog} from './planning-dialog.mjs';
 import {mountScenario} from './scenario.mjs';
 import {mountLaborReport} from './labor-report.mjs';
 import {openControls} from './project-controls.mjs';
-import {openField} from './field-center.mjs';
+import {openField,tabs as deskTabs} from './field-center.mjs';
 const deskStyle=document.createElement('link');
 deskStyle.rel='stylesheet';deskStyle.href=new URL('./field-center.css',import.meta.url);
 document.head.append(deskStyle);
@@ -649,7 +649,7 @@ mapButton.onclick=()=>miniMap(plan.rows,selected,id=>{
   if(el)board.scrollTop+=el.getBoundingClientRect().top-board.getBoundingClientRect().top-board.clientHeight/2;
 });
 let sequence=0;
-mountNavigation(optionsMenu,toolList,{homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo});
+mountNavigation(optionsMenu,toolList,{showDesk,deskTabs,homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo});
 function saveState(status,text){
   saveInfo.dataset.status=status;saveInfo.textContent=text;
   saveInfo.disabled=status!=='failed'&&status!=='warning';
