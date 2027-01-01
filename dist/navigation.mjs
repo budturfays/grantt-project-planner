@@ -81,6 +81,7 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
 
   const thai=()=>document.documentElement.dataset.workspaceLanguage==='th';
   const keywords={
+    paths:'เส้นทางวิกฤต งานวิกฤต เวลาสำรอง longest path near critical float cpm',
     executive:'ผู้บริหาร', weekly:'รายงานประจำสัปดาห์ รายงานรายสัปดาห์',
     meeting:'ประชุมหน้างาน', daily:'รายงานประจำวัน รายงานรายวัน', inspection:'ตรวจงาน ตรวจสอบ',
     procurement:'แผนจัดซื้อ จัดหา', payment:'ชำระเงิน เบิกจ่าย', health:'สุขภาพแผนงาน',

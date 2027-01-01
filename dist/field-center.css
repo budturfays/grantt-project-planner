@@ -81,6 +81,17 @@ body dialog.planning-dialog .dialog-body{line-height:1.45}
 .field-note{font-size:13px;color:#465e7c;line-height:1.55;margin:12px 0}
 :is(#field-center,#desk-print) h3{font-size:15px;margin:20px 0 10px}
 .field-table{overflow:auto}
+:is(#field-center,#desk-print) .path-report td:nth-child(n+3) {white-space:normal;overflow-wrap:anywhere}
+:is(#field-center,#desk-print) .path-report td:last-child {width:30%}
+.path-report .path-critical {color:#af253d}
+.path-report .path-near {color:#975205}
+.desk-dark #field-center .path-critical {color:#ff9cab}
+.desk-dark #field-center .path-near {color:#ffd185}
+@media(max-width:680px){
+  #field-center .path-report tbody td:last-child {width:100%}
+  #field-center .path-report .field-form label {max-width:100%}
+  #field-center .path-report .field-form select {max-width:100%}
+}
 :is(#field-center,#desk-print) table{width:100%;min-width:0;border-collapse:collapse;font-size:13px}
 :is(#field-center,#desk-print) :is(th,td){text-align:left;padding:9px;border-bottom:1px solid #dfe6ee;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 :is(#field-center,#desk-print) th{background:#f2f6fa;color:#40556d}

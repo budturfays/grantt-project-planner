@@ -112,9 +112,9 @@ with sync_playwright() as pw:
         desk.wait_for()
         p.wait_for_timeout(200)
         print(desk.bounding_box(),desk.locator('.dialog-body').evaluate('e=>[e.scrollWidth-e.clientWidth,e.clientHeight]'),errors)
-        assert desk.locator('nav button').count()==desk.locator('.desk-nav option').count()==22
+        assert desk.locator('nav button').count()==desk.locator('.desk-nav option').count()==23
         keys=desk.locator('.desk-nav option').evaluate_all('opts=>opts.map(o=>o.value)')
-        assert len(set(keys))==22
+        assert len(set(keys))==23
         for key in keys:
             target=desk.locator('nav [data-field="'+key+'"]')
             if width<641:
@@ -122,6 +122,13 @@ with sync_playwright() as pw:
             else:
                 target.click()
             assert target.get_attribute('aria-pressed')=='true',key
+            if key=='paths':
+                assert desk.locator('[data-near-days]').input_value()=='3'
+                desk.locator('[data-near-days]').select_option('5')
+                desk.locator('[data-path-view]').select_option('longest')
+                assert desk.locator('[data-near-days]').input_value()=='5'
+                assert desk.locator('tbody tr').count()>0
+                assert desk.locator('.dialog-body').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
             assert desk.locator('section').first.inner_text().strip(),key
         p.keyboard.press('Escape')
         p.reload()

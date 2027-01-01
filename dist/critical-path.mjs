@@ -2,7 +2,8 @@ import {linkedStart} from './schedule.mjs';
 export function criticalPath(rows,calendar){
   const tasks=new Set(),summaries=new Set(),links=new Set(),float=new Map();
   const scheduled=rows.filter(row=>!row.summary&&!row.cycle&&Number.isFinite(row.end));
-  if(!scheduled.length)return {tasks,summaries,links,float};
+  const limiting=new Map();
+  if(!scheduled.length)return {tasks,summaries,links,float,limiting};
   const finish=Math.max(...scheduled.map(row=>row.end));
   function allowed(row,date){
     return row.customCalendar&&row.task.mode==='Auto'&&row.calendar.isOff(date)?row.calendar.shift(date,-1):date;
@@ -43,7 +44,9 @@ export function criticalPath(rows,calendar){
         if(fits(trial))low=trial;
         else high=trial-1;
       }
-      latest.set(source,allowed(source,low));
+      const next=allowed(source,low);
+      if(next<latest.get(source))limiting.set(source.task.id,{target,edge});
+      latest.set(source,next);
       outgoing.set(source,outgoing.get(source)-1);
       if(!outgoing.get(source))ready.push(source);
     }
@@ -64,5 +67,5 @@ export function criticalPath(rows,calendar){
       if(required===row.start&&tasks.has(source.task.id))links.add(edge);
     }
   }
-  return {tasks,summaries,links,float};
+  return {tasks,summaries,links,float,limiting};
 }

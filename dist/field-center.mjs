@@ -1,3 +1,4 @@
+import {pathReport} from './path-report.mjs';
 import {revisedForecast} from './variations.mjs';
 import {summarize,projectForecast} from './cash-flow.mjs';
 import {executive,summary,downloadDeck} from './executive.mjs';
@@ -22,7 +23,7 @@ const table=(heads,rows)=>rows.length?'<div class="field-table"><table><thead><t
 const stats=items=>'<div class="field-stats">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
-export const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
+export const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',paths:'Critical Path Analysis',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
 const recentKey='grantt.desk.recent.v1';
 export function recentPages(){
@@ -45,7 +46,7 @@ function rememberPage(key){
 }
 
 const deskGroups=[
-  ['Overview','ภาพรวม',['overview','executive','health','ahead']],
+  ['Overview','ภาพรวม',['overview','executive','paths','health','ahead']],
   ['Schedule','แผนงาน',['update','actuals','baselines','delay','recover','forecast']],
   ['Site & costs','หน้างานและต้นทุน',['crew','materials','procurement','drawings','inspection','payment']],
   ['Reports','รายงาน',['daily','weekly','meeting','client']],
@@ -119,7 +120,7 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
   const settings={paper:'A4',orientation:'landscape',scale:100,title:'',client:'',revision:'',prepared:'',checked:'',approved:''};
   const actuals=new Map(),drafts=new Map(),cuts=new Map(),supplies=new Map();
   let start=now,count=14,shift=8,target=finish(baseline?.rows||[])??end,preview,logo='',backups=[];
-  let horizon=14,report;
+  let horizon=14,report,nearDays=3,pathView='risk';
   const notice=t=>status.textContent=t;
   const site=siteDesk({model,rows,now,table,stats,label,note,btn,draw,notice});
   const period=()=>'<div class="field-form"><label>From <input type="date" data-start value="'+iso(start)+'"></label><label>Weeks <select data-count>'+[14,21,28].map(n=>'<option value="'+n+'" '+(count===n?'selected':'')+'>'+n/7+'</option>').join('')+'</select></label>'+
@@ -167,12 +168,13 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
           r.summary?'Phase':r.progress===1?'Complete':r.end==null?'Unscheduled':r.end<now?span((now-r.end)+' d overdue','risk'):r.progress>0?'In progress':'Pending']))+
         '<div class="client-sign">'+[['Prepared by',settings.prepared],['Checked by',settings.checked],['Approved by',settings.approved]].map(([title,name])=>'<div>'+title+'<strong>'+esc(name)+'</strong><small>Date __________________</small></div>').join('')+'</div>';
     }
+    if(tab==='paths')html+=pathReport(rows,path,nearDays,pathView,{table,note,stats,label});
     if(tab==='health')html+=healthReport(audit,{table,note,stats,label});
     if(tab==='baselines')html+=baselineReport(rows,list,pins,changed,{table,note,stats,diff});
     if(tab==='overview'){
       const profile=progressProfile(plan.rows),pending=remaining.filter(critical);
       html+=stats([['Finish',stamp(end)],['Planned',pct(profile.planned(now))],['Actual',pct(profile.actual)],['Complete',rows.length-remaining.length+' / '+rows.length]])+
-        '<div class="field-links">'+btn('executive','Executive')+btn('meeting','Site meeting')+btn('daily','Daily report')+btn('health','Data quality '+(audit.score==null?'—':audit.score+'%'))+btn('baselines','Compare baselines')+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
+        '<div class="field-links">'+btn('executive','Executive')+btn('paths','Critical Path Analysis')+btn('meeting','Site meeting')+btn('daily','Daily report')+btn('health','Data quality '+(audit.score==null?'—':audit.score+'%'))+btn('baselines','Compare baselines')+btn('weekly','Weekly report')+btn('drawings','Shop drawings')+btn('delay',late.length+' overdue')+btn('recover',pending.length+' critical open')+btn('update','Update progress')+'</div>'+
         '<h3>Attention required</h3>'+table(['Task','Finish','Done','Reason'],remaining.filter(r=>r.issues.length||late.includes(r)||critical(r)||r.end==null).sort((a,b)=>(a.end??Infinity)-(b.end??Infinity)).map(r=>[label(r),stamp(r.end),pct(r.progress),esc(r.issues.join(', '))|| (r.end==null?'Missing dates':late.includes(r)?span((now-r.end)+' d overdue','risk'):'Critical')]));
     }
     if(tab==='delay'){
@@ -263,6 +265,10 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
   };
   dlg.onchange=e=>{
     const el=e.target,d=el.dataset;
+    if('nearDays' in d||'pathView' in d){
+      if('nearDays' in d)nearDays=Number(el.value);else pathView=el.value;
+      draw();q('nearDays' in d?'[data-near-days]':'[data-path-view]').focus({preventScroll:true});return;
+    }
     if('horizon' in d){horizon=+el.value;draw();return}
     if('dayFilter' in d){site.date(el.value);return}
     if(el.matches('.desk-nav')){
