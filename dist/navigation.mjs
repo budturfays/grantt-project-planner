@@ -1,3 +1,5 @@
+import {recentPages,clearRecentPages} from './field-center.mjs';
+
 export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButton,shelf,aiPlannerButton,checkButton,teamTool,mapButton,saveInfo}){
   const css=document.createElement('link');
   css.rel='stylesheet';
@@ -58,6 +60,40 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
     update:'อัปเดตความก้าวหน้า', actuals:'วันที่จริง เริ่มจริง จบจริง', forecast:'คาดการณ์ มูลค่างาน',
     materials:'วัสดุ', drawings:'แบบก่อสร้าง แบบงานระบบ', backup:'สำรองข้อมูล กู้คืน', keys:'ปุ่มลัด คีย์ลัด'
   };
+  const recent=document.createElement('div');
+  recent.className='desk-recent';
+  recent.hidden=true;
+  list.before(recent);
+  function renderRecent(){
+    recent.replaceChildren();
+    const keys=recentPages();
+    recent.hidden=!keys.length;
+    if(!keys.length)return;
+    const label=document.createElement('span');
+    label.textContent=thai()?'เปิดล่าสุด':'Recent';
+    recent.append(label);
+    for(const key of keys){
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.recentPage=key;
+      button.textContent=deskTabs[key];
+      button.onclick=()=>showDesk(key);
+      recent.append(button);
+    }
+    const clear=document.createElement('button');
+    clear.type='button';
+    clear.className='clear-recent';
+    clear.textContent=thai()?'ล้าง':'Clear';
+    clear.title=thai()?'ล้างรายการหน้าที่เปิดล่าสุดในเครื่องนี้':'Clear recent pages on this device';
+    clear.setAttribute('aria-label',clear.title);
+    clear.onclick=e=>{
+      e.stopPropagation();
+      clearRecentPages();
+      renderRecent();
+      search.focus({preventScroll:true});
+    };
+    recent.append(clear);
+  }
   const pages=document.createElement('div');
   pages.className='tool-group';
   pages.setAttribute('role','group');
@@ -93,6 +129,7 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
   }
   function filter(){
     const words=search.value.trim().toLowerCase().split(/\s+/);
+    recent.hidden=!!words[0]||!recent.childElementCount;
     const matches=[];
     for(const {en,th,box,entries} of groups){
       box.classList.remove('tool-empty');
@@ -141,6 +178,7 @@ export function mountNavigation(menu,list,{showDesk,deskTabs,homeButton,deskButt
   menu.addEventListener('toggle',()=>{
     if(!menu.matches(':popover-open'))return;
     search.value='';
+    renderRecent();
     search.placeholder=thai()?'ค้นหาเครื่องมือหรือรายงาน':'Find a tool or report';
     search.setAttribute('aria-label',search.placeholder);
     for(const {title,en,th,box} of groups){

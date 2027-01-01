@@ -24,6 +24,26 @@ const note=s=>'<p class="field-note">'+s+'</p>';
 const btn=(action,text,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-field="'+action+'">'+text+'</button>';
 export const tabs={overview:'Dashboard',executive:'Executive',weekly:'Weekly report',meeting:'Site meeting',daily:'Daily report',inspection:'Inspections',procurement:'Procurement',payment:'Payments',health:'Schedule health',baselines:'Compare baselines',client:'Client report',delay:'Delay & baseline',recover:'Recovery plan',crew:'Manpower',ahead:'Lookahead',update:'Progress',actuals:'Actual dates',forecast:'Forecast & EVM',materials:'Materials',drawings:'Shop drawings',backup:'Backups',keys:'Shortcuts'};
 
+const recentKey='grantt.desk.recent.v1';
+export function recentPages(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(recentKey));
+    if(!Array.isArray(saved))return [];
+    return [...new Set(saved.filter(k=>typeof k==='string'&&k!=='overview'&&Object.hasOwn(tabs,k)))].slice(0,3);
+  }catch{return []}
+}
+export function clearRecentPages(){
+  try{localStorage.removeItem(recentKey)}catch{}
+}
+function rememberPage(key){
+  if(key==='overview'||!Object.hasOwn(tabs,key))return;
+  const recent=recentPages();
+  if(recent[0]===key)return;
+  try{
+    localStorage.setItem(recentKey,JSON.stringify([key,...recent.filter(k=>k!==key)].slice(0,3)));
+  }catch{} // Private browsing or storage limits must not interrupt the report.
+}
+
 const deskGroups=[
   ['Overview','ภาพรวม',['overview','executive','health','ahead']],
   ['Schedule','แผนงาน',['update','actuals','baselines','delay','recover','forecast']],
@@ -112,6 +132,7 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
     q('[data-field=save]').disabled=!!blocked.length||!cuts.size;
     for(const el of panel.querySelectorAll('[data-trial]'))el.textContent=stamp(preview.plan.index.get(el.dataset.trial).end);
   }
+  let lastPage;
   function draw(){
     notice('');
     q('.desk-nav').value=tab;
@@ -221,6 +242,7 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
       }).catch(()=>notice('Backups unavailable.'));
     }
     panel.innerHTML=html;
+    if(tab!==lastPage){rememberPage(tab);lastPage=tab}
     if(tab==='recover')recovery();
     panel.closest('.dialog-body').scrollTop=0;
     q('nav [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});

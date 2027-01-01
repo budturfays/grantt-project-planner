@@ -69,7 +69,20 @@ with sync_playwright() as pw:
             search.wait_for()
             p.wait_for_function("document.querySelector('.tool-search input').value===''")
             assert not menu.locator('[data-desk-page]').count()
+        recent=menu.locator('[data-recent-page]')
+        def recent_keys():
+            return recent.evaluate_all('items=>items.map(e=>e.dataset.recentPage)')
+        assert recent_keys()==['procurement','forecast','daily'],recent_keys()
+        recent.last.click()
+        q('#field-center').wait_for()
+        assert q('#field-center .desk-nav').input_value()=='daily'
+        p.keyboard.press('Escape')
+        q('#schedule-options').click()
+        p.wait_for_function("document.querySelector('[data-recent-page]')?.dataset.recentPage==='daily'")
+        assert recent_keys()==['daily','procurement','forecast']
+        assert menu.evaluate('el=>el.scrollWidth<=el.clientWidth')
         search.fill('dashboard')
+        assert not recent.first.is_visible()
         assert menu.locator('.tool-group button:visible').count()==1
         search.fill('report')
         assert menu.locator('[data-desk-page]:visible').count()>=3
@@ -92,6 +105,15 @@ with sync_playwright() as pw:
                 target.click()
             assert target.get_attribute('aria-pressed')=='true',key
             assert desk.locator('section').first.inner_text().strip(),key
+        p.keyboard.press('Escape')
+        p.reload()
+        q('#project-home [data-continue]').click()
+        q('#schedule-options').click()
+        recent.first.wait_for()
+        assert recent_keys()==keys[-3:][::-1],recent_keys()
+        menu.locator('.clear-recent').click()
+        assert menu.is_visible() and not recent.count()
+        assert p.evaluate("localStorage.getItem('grantt.desk.recent.v1')") is None
         assert not errors,errors
         context.close()
     browser.close()
