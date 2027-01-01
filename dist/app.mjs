@@ -366,7 +366,18 @@ let model=sample(),archive=null,plan,origin=model.start,span=21,view=compactView
 let criticalOn=false,barLabels=true,critical;
 try{criticalOn=localStorage.getItem('schedule.criticalPath')==='on';barLabels=localStorage.getItem('schedule.barLabels')!=='off';}catch{}
 const labelMeasure=document.createElement('canvas').getContext('2d');
-function barLabel(row,left,right,chartWidth){
+function pathMarker(row){
+  if(!pathFilter?.ids.has(row.task.id))return null;
+  const id=row.task.id,slack=pathAnalysis.float.get(id);
+  if(!slack)return null;
+  const thai=document.documentElement.dataset.workspaceLanguage==='th';
+  const kind=pathAnalysis.tasks.has(id)?'critical':pathFilter.near.has(id)?'near':'other';
+  const status=kind==='critical'?(thai?'วิกฤต':'Critical'):kind==='near'?(thai?'ใกล้วิกฤต':'Near critical'):'';
+  const amount=slack.days<0&&slack.work===0?slack.days+' cd':slack.work+' wd';
+  const detail=[status,'Total Float '+amount,slack.days+(thai?' วันปฏิทิน':' calendar days')].filter(Boolean).join(' · ');
+  return {kind,amount,detail};
+}
+function barLabel(row,left,right,chartWidth,marker){
   const above=row.summary&&!row.parent;
   let label=row.task.name;
   if(above){
@@ -374,7 +385,8 @@ function barLabel(row,left,right,chartWidth){
     label=duration+', '+percent(row.progress)+' '+label;
   }
   labelMeasure.font='600 '+(above?11:12)+'px "Segoe UI",Tahoma,sans-serif';
-  const desired=labelMeasure.measureText(label).width+(above?5:12);
+  const badgeWidth=marker?Math.ceil(labelMeasure.measureText(marker.amount).width)+12:0;
+  const desired=labelMeasure.measureText(label).width+(above?5:12)+badgeWidth;
   const inside=!row.summary&&row.duration!==0&&right-left>=desired;
   const gap=row.duration===0?9:6;
   const after=chartWidth-right-gap,before=left-gap;
@@ -383,7 +395,8 @@ function barLabel(row,left,right,chartWidth){
     inside?left+2:placeBefore?Math.max(0,left-gap-desired):right+gap;
   const room=above?chartWidth-x-2:inside?right-left-4:placeBefore?left-gap-x:after;
   if(room<16)return '';
-  return '<span class="timeline-caption'+(above?' above-bar':inside?' in-bar':'')+'" aria-hidden="true" style="left:'+x+'px;max-width:'+room+'px">'+esc(label)+'</span>';
+  const badge=marker&&room>=badgeWidth+16?'<span class="float-badge float-'+marker.kind+'">'+marker.amount+'</span>':'';
+  return '<span class="timeline-caption'+(above?' above-bar':inside?' in-bar':'')+'" aria-hidden="true" style="left:'+x+'px;max-width:'+room+'px">'+badge+esc(label)+'</span>';
 }
 let scale='Days',zoom=100,dateSort=false,fitted=false,boardFilter='all',pathAnalysis,pathFilter;
 const splitWidth=mountDivider(board,$('#split-handle'),()=>render());
@@ -818,8 +831,8 @@ function refreshBoardFilters(){
   pathFilter=null;
   if(match){
     const mode=match[1],days=Number(match[2]);
-    const {visible}=pathSelection(plan.rows,pathAnalysis,days,mode);
-    pathFilter={mode,days,ids:new Set(visible.map(r=>r.task.id))};
+    const {visible,near}=pathSelection(plan.rows,pathAnalysis,days,mode);
+    pathFilter={mode,days,near,ids:new Set(visible.map(r=>r.task.id))};
     const thai=document.documentElement.dataset.workspaceLanguage==='th';
     const names=thai?{critical:'วิกฤต',near:'ใกล้วิกฤต',risk:'วิกฤตและใกล้วิกฤต',longest:'Longest Path',all:'งานที่มีวันที่'}:
       {critical:'Critical',near:'Near critical',risk:'Critical & near',longest:'Longest Path',all:'Scheduled'};
@@ -1036,14 +1049,15 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       const left=(Math.max(row.start,origin)-origin)*width+(milestone?Math.max(0,(width-10)/2):Math.min(3,width*.08));
       const right=milestone?left+10:Math.max(left+2,(Math.min(row.end,last)-origin+1)*width-Math.min(3,width*.08));
       positions.set(row.task.id,{left,right,y:center});
+      const marker=live&&!axis.exporting&&!axis.simulated?pathMarker(row):null;
       const driving=critical?.tasks.has(row.task.id),group=critical?.summaries.has(row.task.id);
-      const title=esc((driving?'Critical path · ':group?'Contains critical tasks · ':'')+row.task.name+' · '+fmt(row.start)+' – '+fmt(row.end));
+      const title=esc((marker?marker.detail+' · ':driving?'Critical path · ':group?'Contains critical tasks · ':'')+row.task.name+' · '+fmt(row.start)+' – '+fmt(row.end));
       const visibleStart=Math.max(row.start,origin),visibleEnd=Math.min(row.end,last);
       const completedUntil=row.start+(row.end-row.start+1)*(row.progress??0);
       const paint=Math.max(0,Math.min(100,100*(completedUntil-visibleStart)/(visibleEnd-visibleStart+1)));
-      bar+='<button tabindex="-1" data-act="edit" data-id="'+row.task.id+'" class="bar '+(milestone?'milestone':row.summary?'phase':'')+(driving?' critical-bar':group?' critical-group':'')+(moved?' sim-changed':'')+
+      bar+='<button tabindex="-1" data-act="edit" data-id="'+row.task.id+'" class="bar '+(milestone?'milestone':row.summary?'phase':'')+(marker?' path-'+marker.kind:'')+(driving?' critical-bar':group?' critical-group':'')+(moved?' sim-changed':'')+
         '" title="'+title+'" aria-label="'+title+'" style="left:'+left+'px;width:'+(right-left)+'px"><b style="width:'+paint+'%"></b></button>';
-      if(barLabels)bar+=barLabel(row,left,right,span*width);
+      if(barLabels)bar+=barLabel(row,left,right,span*width,marker);
       if(!row.summary&&!axis.exporting){
         const control=(kind,x,label)=>'<button type="button" class="bar-control '+kind+'" data-bar-control="'+kind+'" data-id="'+esc(row.task.id)+'" style="left:'+Math.max(5,Math.min(span*width-5,x))+'px" aria-label="'+label+' '+esc(row.task.name)+'" title="'+label+'"></button>';
         if(row.start>=origin){

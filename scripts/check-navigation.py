@@ -21,12 +21,19 @@ url='http://127.0.0.1:'+str(server.server_port)+'/'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')
     for width in [1280,390,320]:
-        context=browser.new_context(viewport={'width':width,'height':800},is_mobile=width<600,has_touch=width<600)
+        context=browser.new_context(service_workers='block' if width==390 else 'allow',viewport={'width':width,'height':800},is_mobile=width<600,has_touch=width<600)
         errors=[]
         def load():
             page=context.new_page()
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.set_default_timeout(7000)
+            if width==390:
+                # Add a parallel task with a short deadline to the test browser only.
+                def seed_parallel(route):
+                    source=Path('app.mjs').read_text(encoding='utf-8')
+                    injected="example.tasks.push({...task('Float test',p3,1,0,'Site'),finishLimit:start+4});"
+                    route.fulfill(content_type='text/javascript',body=source.replace('return example;',injected+'return example;'))
+                page.route('**/app.mjs*',seed_parallel)
             page.goto(url)
             page.locator('.sheet-row').first.wait_for(state='attached')
             return page
@@ -247,8 +254,22 @@ with sync_playwright() as pw:
         desk.locator('[data-path-view]').select_option('risk')
         desk.locator('[data-field=show-path]').click()
         assert '5 wd' in chip.inner_text()
+        assert q('#board .bar.path-critical').count()>0
+        assert q('#board .float-critical').count()>0
+        assert 'Total Float' in q('#board .bar.path-critical').first.get_attribute('title')
+        if width==390:
+            near=q('#board .bar.path-near')
+            assert near.count()==1,near.count()
+            assert 'Float test' in near.get_attribute('aria-label')
+            assert near.evaluate('b=>getComputedStyle(b).outlineStyle')=='dashed'
+            assert q('#board .float-near').count()==1
+            chip.click()
+            desk.locator('[data-near-days]').select_option('1')
+            desk.locator('[data-field=show-path]').click()
+            assert near.count()==0
         q('.board-filters [data-value=all]').click()
         assert not chip.count()
+        assert not q('#board .float-badge, #board .path-near, #board .path-critical').count()
         assert not errors,errors
         print(width,'favorites passed')
         context.close()

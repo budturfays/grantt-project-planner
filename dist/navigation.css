@@ -3,6 +3,15 @@
   flex:none;width:30px;height:30px;padding:0;color:#ad6605
 }
 #quick-favorites[hidden] {display:none!important}
+#board .chart-row .bar.path-critical {outline:2px solid #ce3546;outline-offset:1px}
+#board .chart-row .bar.path-near {outline:2px dashed #c27008;outline-offset:1px}
+#board .timeline-caption .float-badge {
+  display:inline-block;vertical-align:middle;padding:0 4px;margin-right:4px;
+  border-radius:3px;font:650 11px/15px "Segoe UI",Tahoma,sans-serif;
+  font-variant-numeric:tabular-nums;text-shadow:none;color:#284a78;background:#e7effb
+}
+#board .timeline-caption .float-critical {background:#ffe4e6;color:#a51228}
+#board .timeline-caption .float-near {background:#ffedc4;color:#844401}
 @media(max-width:650px){
   .workspace .commandbar #quick-favorites:not([hidden]),
   .workspace .commandbar #schedule-options {order:-2;width:36px;min-width:36px;height:36px;flex:none;padding:0}
