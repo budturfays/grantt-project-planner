@@ -99,7 +99,7 @@ export function executiveFinance(model,now){
     note('Cash outlook includes recorded receipts and payments only. Overdue entries fall in the current month.')+'</details></div>';
 }
 
-export function openField({model,plan,purchases,personal=false,path,baseline,tab,apply,history,restore}){
+export function openField({model,plan,purchases,personal=false,path,baseline,tab,apply,history,restore,showPath,pathFilter}){
   const rows=leaf(plan),now=today(),end=finish(rows),base=new Map((baseline?.rows||[]).map(r=>[r.id,r]));
   const remaining=rows.filter(r=>r.progress!==1);
   const late=remaining.filter(r=>r.end!=null&&r.end<now);
@@ -120,7 +120,7 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
   const settings={paper:'A4',orientation:'landscape',scale:100,title:'',client:'',revision:'',prepared:'',checked:'',approved:''};
   const actuals=new Map(),drafts=new Map(),cuts=new Map(),supplies=new Map();
   let start=now,count=14,shift=8,target=finish(baseline?.rows||[])??end,preview,logo='',backups=[];
-  let horizon=14,report,nearDays=3,pathView='risk';
+  let horizon=14,report,nearDays=pathFilter?.days??3,pathView=pathFilter?.mode??'risk';
   const notice=t=>status.textContent=t;
   const site=siteDesk({model,rows,now,table,stats,label,note,btn,draw,notice});
   const period=()=>'<div class="field-form"><label>From <input type="date" data-start value="'+iso(start)+'"></label><label>Weeks <select data-count>'+[14,21,28].map(n=>'<option value="'+n+'" '+(count===n?'selected':'')+'>'+n/7+'</option>').join('')+'</select></label>'+
@@ -312,6 +312,11 @@ export function openField({model,plan,purchases,personal=false,path,baseline,tab
     }
     const k=e.target.closest('[data-field]')?.dataset.field;
     if(!k)return;
+    if(k==='show-path'&&showPath){
+      dlg.close();
+      showPath(pathView,nearDays);
+      return;
+    }
     if(k.startsWith('site-'))return site.action(tab,k);
     if(k==='purchases'&&purchases){dlg.close();purchases();return}
     if(k==='level'){

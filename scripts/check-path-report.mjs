@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {calculate,day} from '../dist/schedule.mjs';
 import {criticalPath} from '../dist/critical-path.mjs';
-import {analyzePaths} from '../dist/path-report.mjs';
+import {analyzePaths,pathSelection} from '../dist/path-report.mjs';
 
 const start=day('2027-01-04');
 const task=(id,duration,...pred)=>({id,name:id,duration,mode:'Auto',parent:null,deps:pred.map(id=>({id,type:'FS',lag:0}))});
@@ -18,6 +18,12 @@ assert.deepEqual(a.longest,new Set(['design','order','install','test']));
 assert.deepEqual(a.longest,a.path.tasks);
 assert.equal(a.path.float.get('supports').work,5);
 assert.equal(a.near.size,0);
+const selected=(mode,days=3)=>pathSelection(a.scheduled,a.path,days,mode).visible.map(r=>r.task.id);
+assert.deepEqual(selected('near'),[]);
+assert.deepEqual(selected('near',5),['supports']);
+assert.deepEqual(selected('longest'),['design','order','install','test']);
+assert.deepEqual(selected('critical'),selected('longest'));
+assert.deepEqual(selected('risk',5),selected('all'));
 assert.deepEqual(run(mep,5).near,new Set(['supports']));
 assert.equal(a.path.limiting.get('supports').target.task.id,'install');
 const tie=run([task('a',2),task('b',2),task('c',2,'a','b')]);

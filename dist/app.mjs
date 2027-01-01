@@ -7,6 +7,7 @@ import {mountSavedViews,mountTemplates} from './planning-views.mjs';
 import {traceNetwork} from './dependency-trace.mjs';
 import {mountFloatingNotes} from './floating-notes.mjs';
 import {mountGanttGestures} from './gantt-gestures.mjs';
+import {pathSelection} from './path-report.mjs';
 import {criticalPath} from './critical-path.mjs';
 import {ranges,dayWidth,timeAxis,mountDivider} from './time-axis.mjs';
 import {trackModel,recordChanges,details,bindDetails,openActivity,commentNote,priorityOptions} from './task-tracking.mjs';
@@ -384,7 +385,7 @@ function barLabel(row,left,right,chartWidth){
   if(room<16)return '';
   return '<span class="timeline-caption'+(above?' above-bar':inside?' in-bar':'')+'" aria-hidden="true" style="left:'+x+'px;max-width:'+room+'px">'+esc(label)+'</span>';
 }
-let scale='Days',zoom=100,dateSort=false,fitted=false,boardFilter='all',pathAnalysis;
+let scale='Days',zoom=100,dateSort=false,fitted=false,boardFilter='all',pathAnalysis,pathFilter;
 const splitWidth=mountDivider(board,$('#split-handle'),()=>render());
 let team,personalCopy,keepArchive=false;
 let overlay=true;try{const old=JSON.parse(localStorage.getItem('newman.schedule.display.v2')||'{}');overlay=localStorage.getItem('schedule-overlay')===null?old.overlay!==false:localStorage.getItem('schedule-overlay')!=='off';}catch{}
@@ -722,6 +723,15 @@ function showDesk(tab){
   const unchanged=()=>source===model&&!busy&&!scenario.active()&&JSON.stringify(model)===signature;
   const local=()=>db&&!samplePreview&&!team?.active();
   openField({model,plan,purchases:local()&&!draftId?()=>purchaseButton.click():null,personal:!team?.active()&&!samplePreview,path:pathAnalysis,baseline:revisions.baseline(),tab,
+    pathFilter,
+    showPath(mode,days){
+      boardFilter='paths-'+mode+'-'+days;
+      query='';$('#search').value='';traceId=null;
+      if(view==='list')view=preferredView();
+      board.scrollTop=0;
+      fitRows(plan.rows);
+      document.querySelector('.board-filters').scrollLeft=0;
+    },
     apply(tasks){
       if(!unchanged())return false;
       model.tasks=tasks;render();persist();toast(samplePreview?'Preview updated':'Plan updated');return true;
@@ -792,12 +802,32 @@ function renderLookahead(){
 function matchesLookahead(row,mode){
   if(mode==='all')return true;
   if(row.summary||row.end==null)return false;
+  if(mode===boardFilter&&pathFilter)return pathFilter.ids.has(row.task.id);
   if(mode==='critical')return pathAnalysis.tasks.has(row.task.id);
   if(mode==='milestones')return row.duration===0;
   if(row.progress>=1)return false;
   return mode==='overdue'?row.end<NOW:row.end>=NOW&&row.start<NOW+Number(mode);
 }
+const pathChip=document.createElement('button');
+pathChip.type='button';
+pathChip.id='path-filter';
+pathChip.setAttribute('aria-pressed','true');
+pathChip.onclick=()=>showDesk('paths');
 function refreshBoardFilters(){
+  const match=/^paths-(critical|near|risk|longest|all)-(1|2|3|5|7|10|14)$/.exec(boardFilter);
+  pathFilter=null;
+  if(match){
+    const mode=match[1],days=Number(match[2]);
+    const {visible}=pathSelection(plan.rows,pathAnalysis,days,mode);
+    pathFilter={mode,days,ids:new Set(visible.map(r=>r.task.id))};
+    const thai=document.documentElement.dataset.workspaceLanguage==='th';
+    const names=thai?{critical:'วิกฤต',near:'ใกล้วิกฤต',risk:'วิกฤตและใกล้วิกฤต',longest:'Longest Path',all:'งานที่มีวันที่'}:
+      {critical:'Critical',near:'Near critical',risk:'Critical & near',longest:'Longest Path',all:'Scheduled'};
+    const limit=mode==='near'||mode==='risk'?' ≤ '+days+(thai?' วันทำงาน':' wd'):'';
+    pathChip.textContent=names[mode]+limit+' · '+visible.length;
+    pathChip.title=thai?'เปลี่ยนตัวกรองเส้นทาง':'Change path filter';
+    if(!pathChip.isConnected)document.querySelector('.board-filters [data-value="all"]').after(pathChip);
+  }else pathChip.remove();
   for(const button of document.querySelectorAll('[data-act=board-filter]')){
     const mode=button.dataset.value,count=button.querySelector('small');
     button.setAttribute('aria-pressed',String(mode===boardFilter));

@@ -38,8 +38,20 @@ export function analyzePaths(rows,path,days=3){
   return {finish,scheduled,near,longest,drivers};
 }
 
+export function pathSelection(rows,path,days,view){
+  const analysis=analyzePaths(rows,path,days);
+  const visible=analysis.scheduled.filter(r=>{
+    const id=r.task.id;
+    if(view==='all')return true;
+    if(view==='longest')return analysis.longest.has(id);
+    if(view==='near')return analysis.near.has(id);
+    return path.tasks.has(id)||(view==='risk'&&analysis.near.has(id));
+  });
+  return {...analysis,visible};
+}
+
 export function pathReport(rows,path,days,view,{table,note,stats,label}){
-  const {finish,scheduled,near,longest,drivers}=analyzePaths(rows,path,days);
+  const {finish,scheduled,near,longest,drivers,visible}=pathSelection(rows,path,days,view);
   const thai=document.documentElement.dataset.workspaceLanguage==='th';
   const t=(en,th)=>thai?th:en;
   const critical=t('Critical','วิกฤต'),close=t('Near critical','ใกล้วิกฤต');
@@ -48,18 +60,12 @@ export function pathReport(rows,path,days,view,{table,note,stats,label}){
     ['longest','Longest Path'],['critical',critical],['near',close],['all',t('All scheduled tasks','ทุกงานที่มีวันที่')]
   ];
   const options=(list,current)=>list.map(([key,title])=>'<option value="'+key+'"'+(key===current?' selected':'')+'>'+title+'</option>').join('');
-  const visible=scheduled.filter(r=>{
-    const id=r.task.id;
-    if(view==='all')return true;
-    if(view==='longest')return longest.has(id);
-    if(view==='near')return near.has(id);
-    return path.tasks.has(id)||(view==='risk'&&near.has(id));
-  });
   visible.sort((a,b)=>view==='longest'?a.start-b.start||a.end-b.end:
     path.float.get(a.task.id).days-path.float.get(b.task.id).days||a.start-b.start);
   const wd=t(' wd',' วันทำงาน');
   const form='<div class="field-form"><label>'+t('Show','แสดง')+' <select data-path-view>'+options(choices,view)+'</select></label>'+
-    '<label>'+t('Near critical up to','ใกล้วิกฤตไม่เกิน')+' <select data-near-days>'+options([1,2,3,5,7,10,14].map(n=>[n,n+wd]),days)+'</select></label></div>';
+    '<label>'+t('Near critical up to','ใกล้วิกฤตไม่เกิน')+' <select data-near-days>'+options([1,2,3,5,7,10,14].map(n=>[n,n+wd]),days)+'</select></label>'+
+    '<button type="button" class="button primary" data-field="show-path" '+(visible.length?'':'disabled')+'>'+t('Show on Gantt','แสดงบน Gantt')+' ('+visible.length+')</button></div>';
   const info=stats([[t('Finish','วันจบ'),iso(finish)||'—'],['Longest Path',longest.size],[critical,path.tasks.size],[close,near.size]]);
   const description=note(t('Longest Path traces all tied driving links back from project finish. Manual starts stop the trace. Finish limits can make other tasks critical.',
     'Longest Path ไล่ย้อนจากวันจบโครงการ รวมทุกสายที่กำหนดวันเริ่มเท่ากัน และหยุดที่งานเริ่มแบบ Manual งานนอกสายนี้อาจวิกฤตจากเส้นตายเฉพาะงาน'));

@@ -228,6 +228,27 @@ with sync_playwright() as pw:
             menu.locator('[data-pin='+key+']').click()
         toggle.click()
         assert star.is_hidden()
+        search.fill('CPM')
+        search.press('Enter')
+        desk.wait_for()
+        desk.locator('[data-near-days]').select_option('5')
+        desk.locator('[data-path-view]').select_option('longest')
+        count=desk.locator('.path-report tbody tr').count()
+        desk.locator('[data-field=show-path]').click()
+        chip=q('#path-filter')
+        chip.wait_for()
+        assert str(count) in chip.inner_text()
+        assert q('#board .bar:not(.phase)').count()==count
+        chip.click()
+        assert desk.locator('[data-path-view]').input_value()=='longest'
+        assert desk.locator('[data-near-days]').input_value()=='5'
+        desk.locator('[data-path-view]').select_option('near')
+        assert desk.locator('[data-field=show-path]').is_disabled()==(desk.locator('.path-report tbody tr').count()==0)
+        desk.locator('[data-path-view]').select_option('risk')
+        desk.locator('[data-field=show-path]').click()
+        assert '5 wd' in chip.inner_text()
+        q('.board-filters [data-value=all]').click()
+        assert not chip.count()
         assert not errors,errors
         print(width,'favorites passed')
         context.close()
