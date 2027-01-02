@@ -16,9 +16,9 @@ function fillText(ctx,value,x,y,size,maxWidth){
   const left=ctx.textAlign==='center'?x-width/2:['right','end'].includes(ctx.textAlign)?x-width:x;
   layer.push({text,x:left,y,size,width});
 }
-function text(ctx,value,x,y,size=14,weight=400,ink='#192b43'){
+function text(ctx,value,x,y,size=14,weight=400,ink='#192b43',maxWidth){
   ctx.font=weight+' '+size+'px "Segoe UI",Tahoma,sans-serif';
-  ctx.fillStyle=ink;fillText(ctx,value,x,y,size);
+  ctx.fillStyle=ink;fillText(ctx,value,x,y,size,maxWidth);
 }
 function paintCell(ctx,value,x,y,width,height,weight){
   ctx.save();ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();
@@ -144,7 +144,7 @@ function page(data,rows,scale,pageInfo,selectable){
   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
   if(selectable)textLayers.set(ctx,selectable);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
-  text(ctx,data.title,pad,32,23,600);text(ctx,data.range+'   •   '+pageInfo,pad,55,14,400,'#53657a');
+  text(ctx,data.title,pad,32,23,600);text(ctx,data.range+'   •   '+pageInfo,pad,55,14,400,'#53657a',data.pathLabel?contentWidth:undefined);
   ctx.fillStyle='#f3f6fa';ctx.fillRect(pad,68,contentWidth,header-68);
   for(const f of fields)paintCell(ctx,f.label,pad+f.x,68,f.w,header-68,600);
   for(const m of months){
@@ -275,14 +275,16 @@ export async function preparePdf(options){
   const data=await readPdfGrid(options,chartLayout);
   const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:paper,compress:true});
   const w=pdf.internal.pageSize.getWidth()-16,h=pdf.internal.pageSize.getHeight()-16;
-  const usable=data.width*h/w-header-footer,pages=[];let group=[],space=0;
+  const margins=header+footer+(data.pathLabel?28:0);
+  const usable=data.width*h/w-margins,pages=[];let group=[],space=0;
   for(const row of data.items){if(fit!=='single'&&group.length&&space+row.h>usable){pages.push(group);group=[];space=0;}group.push(row);space+=row.h;}
   pages.push(group);
   const previews=pages.map((rows,i)=>{
     if(i)pdf.addPage();
-    const logicalHeight=rows.reduce((sum,row)=>sum+row.h,header+footer);
+    const logicalHeight=rows.reduce((sum,row)=>sum+row.h,margins);
     const pixelScale=Math.min(2,3600/data.width,9600/logicalHeight,Math.sqrt(18e6/(logicalHeight*data.width)));
-    const selectable=[],c=page(data,rows,pixelScale,'Page '+(i+1)+' / '+pages.length,selectable);
+    const info='Page '+(i+1)+' / '+pages.length+(data.pathLabel?'   •   '+data.pathLabel:'');
+    const selectable=[],c=page(data,rows,pixelScale,info,selectable);
     const ratio=Math.min(w/c.width,h/c.height),image=c.toDataURL('image/jpeg',.93);
     const width=c.width*ratio,height=c.height*ratio;
     pdf.addImage(image,'JPEG',8,8,width,height);

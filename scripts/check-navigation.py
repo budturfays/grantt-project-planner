@@ -287,6 +287,22 @@ with sync_playwright() as pw:
                     assert '0 wd' in labels and any('Total Float ' in t for t in labels)
                 else:
                     assert 'Near critical' not in labels
+            p.get_by_role('button',name='Export',exact=True).click()
+            q('.ant-dropdown:visible').get_by_text('Export PDF',exact=True).first.click()
+            q('.pdf-content summary').click()
+            pdf_filter=q('select[aria-label="Task filter"]')
+            assert pdf_filter.input_value()=='cpm-risk'
+            assert q('select[aria-label="Near critical up to"]').input_value()=='5'
+            p.evaluate('window.pngLabels=[]')
+            pdf_filter.select_option('cpm-near')
+            p.wait_for_function("window.pngLabels.includes('Near critical')")
+            with p.expect_download(timeout=12000) as download:
+                p.get_by_role('button',name='Download PDF').click()
+            with download.value.path().open('rb') as pdf:
+                assert pdf.read(5)==b'%PDF-'
+            p.keyboard.press('Escape')
+            q('.pdf-content').wait_for(state='hidden')
+            assert '5 wd' in chip.inner_text()
         if width==390:
             near=q('#board .bar.path-near')
             assert near.count()==1,near.count()

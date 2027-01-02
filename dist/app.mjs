@@ -366,12 +366,12 @@ let model=sample(),archive=null,plan,origin=model.start,span=21,view=compactView
 let criticalOn=false,barLabels=true,critical;
 try{criticalOn=localStorage.getItem('schedule.criticalPath')==='on';barLabels=localStorage.getItem('schedule.barLabels')!=='off';}catch{}
 const labelMeasure=document.createElement('canvas').getContext('2d');
-function pathMarker(row){
-  if(!pathFilter?.ids.has(row.task.id))return null;
+function pathMarker(row,selection=pathFilter){
+  if(!selection?.ids.has(row.task.id))return null;
   const id=row.task.id,slack=pathAnalysis.float.get(id);
   if(!slack)return null;
   const thai=document.documentElement.dataset.workspaceLanguage==='th';
-  const kind=pathAnalysis.tasks.has(id)?'critical':pathFilter.near.has(id)?'near':'other';
+  const kind=pathAnalysis.tasks.has(id)?'critical':selection.near.has(id)?'near':'other';
   const status=kind==='critical'?(thai?'วิกฤต':'Critical'):kind==='near'?(thai?'ใกล้วิกฤต':'Near critical'):'';
   const amount=slack.days<0&&slack.work===0?slack.days+' cd':slack.work+' wd';
   const detail=[status,'Total Float '+amount,slack.days+(thai?' วันปฏิทิน':' calendar days')].filter(Boolean).join(' · ');
@@ -1049,7 +1049,8 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       const left=(Math.max(row.start,origin)-origin)*width+(milestone?Math.max(0,(width-10)/2):Math.min(3,width*.08));
       const right=milestone?left+10:Math.max(left+2,(Math.min(row.end,last)-origin+1)*width-Math.min(3,width*.08));
       positions.set(row.task.id,{left,right,y:center});
-      const marker=live&&(!axis.exporting||axis.pathLabel)&&!axis.simulated?pathMarker(row):null;
+      const marker=axis.pdfPaths?pathMarker(row,axis.pdfPaths):
+        live&&(!axis.exporting||axis.pathLabel)&&!axis.simulated?pathMarker(row):null;
       const driving=critical?.tasks.has(row.task.id),group=critical?.summaries.has(row.task.id);
       const title=esc((marker?marker.detail+' · ':driving?'Critical path · ':group?'Contains critical tasks · ':'')+row.task.name+' · '+fmt(row.start)+' – '+fmt(row.end));
       const visibleStart=Math.max(row.start,origin),visibleEnd=Math.min(row.end,last);
@@ -1057,7 +1058,7 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       const paint=Math.max(0,Math.min(100,100*(completedUntil-visibleStart)/(visibleEnd-visibleStart+1)));
       bar+='<button tabindex="-1" data-act="edit" data-id="'+row.task.id+'" class="bar '+(milestone?'milestone':row.summary?'phase':'')+(marker?' path-'+marker.kind:'')+(driving?' critical-bar':group?' critical-group':'')+(moved?' sim-changed':'')+
         '" title="'+title+'" aria-label="'+title+'" style="left:'+left+'px;width:'+(right-left)+'px"><b style="width:'+paint+'%"></b></button>';
-      if(barLabels)bar+=barLabel(row,left,right,span*width,marker);
+      if(barLabels||marker&&axis.pdfPaths)bar+=barLabel(row,left,right,span*width,marker);
       if(!row.summary&&!axis.exporting){
         const control=(kind,x,label)=>'<button type="button" class="bar-control '+kind+'" data-bar-control="'+kind+'" data-id="'+esc(row.task.id)+'" style="left:'+Math.max(5,Math.min(span*width-5,x))+'px" aria-label="'+label+' '+esc(row.task.name)+'" title="'+label+'"></button>';
         if(row.start>=origin){
@@ -1312,7 +1313,7 @@ export function pdfPhases(){
 }
 export function pdfSettings(){
   const project=axisFor(plan.rows);
-  return {phases:pdfPhases(),columns:columns.available(),fields:visibleFields.map(([id])=>id),
+  return {pathMode:pathFilter?.mode,nearDays:pathFilter?.days,phases:pdfPhases(),columns:columns.available(),fields:visibleFields.map(([id])=>id),
     from:iso(project?.origin),to:project?iso(project.origin+project.span-1):'',title:model.title};
 }
 export function readPdfGrid(options,read){
@@ -1322,16 +1323,28 @@ export function readPdfGrid(options,read){
   const scope=phase?plan.rows.filter(row=>row===phase||row.wbs.startsWith(phase.wbs+'.')):plan.rows;
   const start=from?day(from):null,end=to?day(to):null;
   if((from||to)&&(!Number.isInteger(start)||!Number.isInteger(end)||start>end||start<day('1901-01-01')||end>day('2199-12-31')))throw new Error('เลือกช่วงวันที่ PDF ให้ถูกต้อง');
+  const modes={risk:'Critical & near',near:'Near critical',longest:'Longest Path',critical:'Critical',all:'Scheduled'};
+  const mode=filter?.startsWith('cpm-')?filter.slice(4):filter==='critical'?'critical':null;
+  const days=options.nearDays??3;
+  const analysis=mode&&Object.hasOwn(modes,mode)?pathSelection(plan.rows,pathAnalysis,days,mode):null;
+  const pdfPaths=analysis?{ids:new Set(analysis.visible.map(r=>r.task.id)),near:analysis.near}:null;
   const show=new Set();
   for(const row of scope){
-    if(!matchesLookahead(row,filter||'all')||(start!=null&&(row.end==null||row.end<start||row.start>end)))continue;
+    const include=pdfPaths?pdfPaths.ids.has(row.task.id):matchesLookahead(row,filter||'all');
+    if(!include||(start!=null&&(row.end==null||row.end<start||row.start>end)))continue;
     for(let current=row;current;current=current.parent){show.add(current);if(current===phase)break;}
   }
   const rows=scope.filter(row=>show.has(row));
   const axis=axisFor(rows);
+  if(!axis&&pdfPaths)throw new Error('ไม่มีงานตรงกับตัวกรอง CPM ในช่วงที่เลือก ลองเปลี่ยนเกณฑ์หรือช่วงวันที่');
   if(!axis)throw new Error('ยังไม่มีงานที่กำหนดวันที่สำหรับ PDF');
   if(start!=null)Object.assign(axis,axisFor([{start,end}]));
   axis.showToday=showToday!==false;
+  if(pdfPaths){
+    const threshold=mode==='risk'||mode==='near'?' ≤ '+days+' wd':'';
+    axis.pathLabel=modes[mode]+threshold+' · '+pdfPaths.ids.size;
+    axis.pdfPaths=pdfPaths;
+  }
   const definitions=options.fields?columns.available().filter(([key])=>key==='task'||options.fields.includes(key)):visibleFields;
   const width=Math.max(420,Math.min(1200,axis.span*36))/axis.span;
   return readExportLayout({mode:'gantt',rows,fields:definitions,axis,width},copy=>{

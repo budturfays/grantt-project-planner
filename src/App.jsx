@@ -141,7 +141,7 @@ function Shell(){
     {pdf&&<PdfPreview {...pdf} close={()=>setPdf(null)}/>}
   </>;
 }
-function PdfPreview({phases,columns,fields:initialFields,title:initialTitle,from:initialFrom,to:initialTo,prepare,close}){
+function PdfPreview({pathMode,nearDays=3,phases,columns,fields:initialFields,title:initialTitle,from:initialFrom,to:initialTo,prepare,close}){
   const [phase,setPhase]=useState('');
   const [paper,setPaper]=useState('a3');
   const [fit,setFit]=useState('width');
@@ -149,7 +149,8 @@ function PdfPreview({phases,columns,fields:initialFields,title:initialTitle,from
   const [zoom,setZoom]=useState(100);
   const [fields,setFields]=useState(initialFields);
   const [title,setTitle]=useState(initialTitle);
-  const [filter,setFilter]=useState('all');
+  const [filter,setFilter]=useState(pathMode==='critical'?'critical':pathMode?'cpm-'+pathMode:'all');
+  const [threshold,setThreshold]=useState(nearDays);
   const [dateMode,setDateMode]=useState('scope');
   const [from,setFrom]=useState(initialFrom);
   const [to,setTo]=useState(initialTo);
@@ -160,10 +161,10 @@ function PdfPreview({phases,columns,fields:initialFields,title:initialTitle,from
   useEffect(()=>{
     let waiting=true;
     setResult(null);setError('');setActive(0);
-    const timer=setTimeout(()=>prepare({phase,paper,fit,filter,fields,title,showToday,from:dateMode==='custom'?from:'',to:dateMode==='custom'?to:''})
+    const timer=setTimeout(()=>prepare({phase,paper,fit,filter,nearDays:threshold,fields,title,showToday,from:dateMode==='custom'?from:'',to:dateMode==='custom'?to:''})
       .then(value=>{if(waiting)setResult(value);},failure=>{if(waiting)setError(failure.message||'เปิดตัวอย่าง PDF ไม่ได้');}),90);
     return ()=>{waiting=false;clearTimeout(timer);};
-  },[phase,paper,fit,filter,fields,title,showToday,dateMode,from,to,prepare]);
+  },[phase,paper,fit,filter,threshold,fields,title,showToday,dateMode,from,to,prepare]);
   return <Modal title="PDF Preview" open onCancel={close} width={1010}
     footer={<Space><Button onClick={close}>Cancel</Button>
       <Button type="primary" icon={<DownloadOutlined/>} disabled={!result} onClick={()=>result.save()}>Download PDF</Button></Space>}>
@@ -184,8 +185,16 @@ function PdfPreview({phases,columns,fields:initialFields,title:initialTitle,from
       <div className="pdf-options">
         <label>Report title <input aria-label="Report title" value={title} maxLength={180} onChange={e=>setTitle(e.target.value)}/></label>
         <label>Task filter <select aria-label="Task filter" value={filter} onChange={e=>setFilter(e.target.value)}>
-          <option value="all">All tasks</option><option value="14">Next 14 days</option><option value="overdue">Overdue</option><option value="critical">Critical</option><option value="milestones">Milestones</option>
+          <option value="all">All tasks</option><option value="14">Next 14 days</option><option value="overdue">Overdue</option><option value="critical">Critical</option>
+          <option value="cpm-risk">Critical &amp; near critical</option>
+          <option value="cpm-near">Near critical</option>
+          <option value="cpm-longest">Longest Path</option>
+          <option value="cpm-all">All scheduled tasks (CPM)</option><option value="milestones">Milestones</option>
         </select></label>
+        {['cpm-risk','cpm-near','cpm-all'].includes(filter)&&<label>Near critical up to
+          <select aria-label="Near critical up to" value={threshold} onChange={e=>setThreshold(Number(e.target.value))}>
+            {[1,2,3,5,7,10,14].map(n=><option key={n} value={n}>{n} wd</option>)}
+          </select></label>}
         <label>Timeline <select aria-label="Timeline dates" value={dateMode} onChange={e=>setDateMode(e.target.value)}>
           <option value="scope">Fit report scope</option><option value="custom">Custom dates</option>
         </select></label>
