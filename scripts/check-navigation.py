@@ -21,17 +21,18 @@ url='http://127.0.0.1:'+str(server.server_port)+'/'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')
     for width in [1280,390,320]:
-        context=browser.new_context(service_workers='block' if width==390 else 'allow',viewport={'width':width,'height':800},is_mobile=width<600,has_touch=width<600)
+        context=browser.new_context(service_workers='block' if width in (390,1280) else 'allow',viewport={'width':width,'height':800},is_mobile=width<600,has_touch=width<600)
         errors=[]
         def load():
             page=context.new_page()
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.set_default_timeout(7000)
-            if width==390:
+            if width in (390,1280):
                 # Add a parallel task with a short deadline to the test browser only.
                 def seed_parallel(route):
                     source=Path('app.mjs').read_text(encoding='utf-8')
                     injected="example.tasks.push({...task('Float test',p3,1,0,'Site'),finishLimit:start+4});"
+                    injected+="example.tasks.push(task('Outside risk window',p3,1,0,'Site'));"
                     route.fulfill(content_type='text/javascript',body=source.replace('return example;',injected+'return example;'))
                 page.route('**/app.mjs*',seed_parallel)
             page.goto(url)
@@ -257,6 +258,35 @@ with sync_playwright() as pw:
         assert q('#board .bar.path-critical').count()>0
         assert q('#board .float-critical').count()>0
         assert 'Total Float' in q('#board .bar.path-critical').first.get_attribute('title')
+        if width==1280:
+            # Inspect the actual canvas drawing calls and verify the downloaded PNG.
+            p.evaluate("""() => {
+              window.pngLabels=[];
+              const draw=CanvasRenderingContext2D.prototype.fillText;
+              CanvasRenderingContext2D.prototype.fillText=function(...args){
+                if(this.canvas.width>600)window.pngLabels.push(args[0]);
+                return draw.apply(this,args);
+              };
+            }""")
+            def png_labels(mode):
+                p.evaluate('window.pngLabels=[]')
+                p.get_by_role('button',name='Export',exact=True).click()
+                q('.ant-dropdown:visible').get_by_text('Export PNG',exact=True).first.hover()
+                item=q('.ant-dropdown-menu-sub:visible').get_by_text(mode,exact=True).first
+                item.wait_for()
+                with p.expect_download(timeout=12000) as result:
+                    item.click()
+                with result.value.path().open('rb') as image:
+                    assert image.read(8)==bytes.fromhex('89504e470d0a1a0a')
+                return p.evaluate('window.pngLabels')
+            for mode in ['Split','Timeline','Grid']:
+                labels=png_labels(mode)
+                assert 'Float test' in labels and 'Outside risk window' not in labels,mode
+                if mode!='Grid':
+                    assert 'Near critical' in labels and 'Critical' in labels
+                    assert '0 wd' in labels and any('Total Float ' in t for t in labels)
+                else:
+                    assert 'Near critical' not in labels
         if width==390:
             near=q('#board .bar.path-near')
             assert near.count()==1,near.count()
@@ -269,6 +299,9 @@ with sync_playwright() as pw:
             assert near.count()==0
         q('.board-filters [data-value=all]').click()
         assert not chip.count()
+        if width==1280:
+            labels=png_labels('Timeline')
+            assert 'Outside risk window' in labels and 'Near critical' not in labels
         assert not q('#board .float-badge, #board .path-near, #board .path-critical').count()
         assert not errors,errors
         print(width,'favorites passed')

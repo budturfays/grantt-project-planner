@@ -1049,7 +1049,7 @@ function gantt(rows,heights,width,axis={origin,span,scale,live:true}) {
       const left=(Math.max(row.start,origin)-origin)*width+(milestone?Math.max(0,(width-10)/2):Math.min(3,width*.08));
       const right=milestone?left+10:Math.max(left+2,(Math.min(row.end,last)-origin+1)*width-Math.min(3,width*.08));
       positions.set(row.task.id,{left,right,y:center});
-      const marker=live&&!axis.exporting&&!axis.simulated?pathMarker(row):null;
+      const marker=live&&(!axis.exporting||axis.pathLabel)&&!axis.simulated?pathMarker(row):null;
       const driving=critical?.tasks.has(row.task.id),group=critical?.summaries.has(row.task.id);
       const title=esc((marker?marker.detail+' · ':driving?'Critical path · ':group?'Contains critical tasks · ':'')+row.task.name+' · '+fmt(row.start)+' – '+fmt(row.end));
       const visibleStart=Math.max(row.start,origin),visibleEnd=Math.min(row.end,last);
@@ -1249,6 +1249,7 @@ function readExportLayout({mode,rows,fields,axis,width,includeNotes=false},read)
   stage.className='export-stage';stage.inert=true;
   output.className='board export-board';output.dataset.view=mode;
   copy.className='grid export-grid';
+  if(axis.pathLabel)copy.dataset.pathLabel=axis.pathLabel.replace(/\d+$/,String(rows.filter(r=>!r.summary).length));
   copy.innerHTML=sheetMarkup(rows,fields);
   copy.querySelectorAll('.row-add-actions,.row-edit').forEach(node=>node.remove());
   if(!includeNotes)copy.querySelectorAll('.sheet-note-lane').forEach(node=>node.remove());
@@ -1293,14 +1294,15 @@ function readExportLayout({mode,rows,fields,axis,width,includeNotes=false},read)
     return read(copy);
   }finally{stage.remove();}
 }
-export function readExportGrid(read,{includeNotes=false,mode=view}={}){
+export function readExportGrid(read,{includeNotes=false,mode=view,png=false}={}){
+  const pathLabel=png&&mode!=='list'&&pathFilter&&!scenario.projection()?pathChip.textContent:'';
   const rows=Array.from(grid.querySelectorAll('.sheet-row'),node=>plan.index.get(node.dataset.row));
   const fields=mode===view?visibleFields:columns.fields(mode==='list'?'list':'gantt');
   const width=view==='list'&&mode!=='list'
     ?dayWidth(scale,zoom,board.clientWidth,span,parseInt(getComputedStyle(document.documentElement).getPropertyValue('--day')))
     :parseFloat(grid.style.getPropertyValue('--day'))||0;
   return readExportLayout({mode,rows,fields,includeNotes,
-    axis:{origin,span,scale,live:true,simulated:!!scenario.projection()},
+    axis:{origin,span,scale,live:true,pathLabel,simulated:!!scenario.projection()},
     width},read);
 }
 export function pdfPhases(){

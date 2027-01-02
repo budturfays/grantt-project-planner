@@ -5,7 +5,7 @@
 #quick-favorites[hidden] {display:none!important}
 #board .chart-row .bar.path-critical {outline:2px solid #ce3546;outline-offset:1px}
 #board .chart-row .bar.path-near {outline:2px dashed #c27008;outline-offset:1px}
-#board .timeline-caption .float-badge {
+:is(#board,.export-grid) .timeline-caption .float-badge {
   display:inline-block;vertical-align:middle;padding:0 4px;margin-right:4px;
   border-radius:3px;font:650 11px/15px "Segoe UI",Tahoma,sans-serif;
   font-variant-numeric:tabular-nums;text-shadow:none;color:#284a78;background:#e7effb

@@ -66,7 +66,27 @@ function legend(ctx,y,overlay,baseline){
   for(const [key,label] of entries){ctx.fillStyle=first[key]||color(key);ctx.fillRect(x,y-7,11,4);
     text(ctx,label,x+17,y,12,400,'#485c72');x+=ctx.measureText(label).width+36;}
 }
+const pathColors={
+  critical:['#ce3546','#ffe4e6','#a51228'],
+  near:['#c27008','#ffedc4','#844401'],
+  other:['#284a78','#e7effb','#284a78']
+};
+function pathLegend(ctx,y){
+  ctx.save();
+  const thai=document.documentElement.dataset.workspaceLanguage==='th';
+  let x=pad;
+  for(const [kind,label] of [['critical',thai?'วิกฤต':'Critical'],['near',thai?'ใกล้วิกฤต':'Near critical']]){
+    ctx.strokeStyle=pathColors[kind][0];ctx.lineWidth=2;
+    ctx.setLineDash(kind==='near'?[4,2]:[]);
+    ctx.strokeRect(x+1,y-10,18,10);
+    text(ctx,label,x+26,y,12,600,'#354863');
+    x+=ctx.measureText(label).width+46;
+  }
+  text(ctx,thai?'เวลาสำรอง   wd = วันทำงาน   cd = วันปฏิทิน':'Total Float   wd = working days   cd = calendar days',x,y,12,400,'#485c72');
+  ctx.restore();
+}
 async function chartLayout(root,report){
+  const pathLabel=root.dataset.pathLabel;
   const view=root.parentElement.dataset.view;
   const gridOnly=view==='list';
   const rows=all('.sheet-row',root), bars=all('.chart-row',root);
@@ -93,7 +113,8 @@ async function chartLayout(root,report){
     });
     const label=q('.timeline-caption',b);
     const taskHeight=2*parseFloat(b.style.getPropertyValue('--task-center'));
-    const caption=label?{name:label.textContent,x:parseFloat(label.style.left),w:box(label).width,h:box(label).height,
+    const badge=q('.float-badge',b);
+    const caption=label?{badge:badge?.textContent,name:badge?label.textContent.slice(badge.textContent.length):label.textContent,x:parseFloat(label.style.left),w:box(label).width,h:box(label).height,
       top:box(label).top-rect.top,above:label.classList.contains('above-bar'),inside:label.classList.contains('in-bar')}:null;
     const row={taskHeight:taskHeight||rect.height,label:caption,at:height,h:rect.height,summary:r.classList.contains('summary'),values,indent:parseFloat(q('.task-name',r)?.style.getPropertyValue('--indent'))||0};
     if(!report&&left&&row.summary){
@@ -104,18 +125,21 @@ async function chartLayout(root,report){
     if(gridOnly){height+=row.h;return row;}
     const bar=q('.bar',b),base=q('.baseline-bar',b);
     if(bar)row.bar={critical:bar.classList.contains('critical-bar'),group:bar.classList.contains('critical-group'),fill:css(bar).backgroundColor,done:css(q('b',bar)).backgroundColor,x:parseFloat(bar.style.left),w:parseFloat(bar.style.width),kind:bar.classList.contains('milestone')?'milestone':bar.classList.contains('phase')?'phase':'task',p:parseFloat(q('b',bar).style.width)/100};
+    if(pathLabel&&bar){
+      row.risk=bar.classList.contains('path-critical')?'critical':bar.classList.contains('path-near')?'near':'other';
+    }
     if(base)row.base={x:parseFloat(base.style.left),w:parseFloat(base.style.width)};
     height+=row.h;return row;
   });
   const hasBase=!!q('.baseline-bar,.baseline-curve',root),todayX=today?parseFloat(today.style.left):null;
   const title=report?.title??q('#title').textContent,range=report?.range??q('#range').textContent;
   const [curve,dependencies]=await Promise.all([svgLayer(svg),svgLayer(dep)]);
-  return {width:left+cw+2*pad,left,cw,items,col,months,fields,todayX,curve,dependencies,curveY,hasBase,title,range};
+  return {pathLabel,width:Math.max(pathLabel?660:0,left+cw+2*pad),left,cw,items,col,months,fields,todayX,curve,dependencies,curveY,hasBase,title,range};
 }
 function page(data,rows,scale,pageInfo,selectable){
   const {width,left,cw,fields,col,months}=data, x0=pad+left;
   const contentWidth=width-2*pad;
-  const bodyHeight=rows.reduce((n,r)=>n+r.h,0),height=header+bodyHeight+footer;
+  const bodyHeight=rows.reduce((n,r)=>n+r.h,0),height=header+bodyHeight+footer+(data.pathLabel?28:0);
   const canvas=document.createElement('canvas');canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
   if(selectable)textLayers.set(ctx,selectable);
@@ -164,9 +188,10 @@ function page(data,rows,scale,pageInfo,selectable){
       else if(b.kind==='phase'){ctx.fillRect(x,mid-3,b.w,7);for(const edge of [x,x+b.w-3])ctx.fillRect(edge,mid,3,5);}
       else{ctx.fillRect(x,mid-8,b.w,16);ctx.fillStyle=b.done;ctx.fillRect(x,mid-8,b.w*b.p,16);}
     }
-    if(b&&(b.critical||b.group)){
-      ctx.save();ctx.strokeStyle=color('critical')||'#c62b48';ctx.lineWidth=2;
-      if(b.group)ctx.setLineDash([4,2]);
+    const risk=row.risk&&row.risk!=='other';
+    if(b&&(risk||b.critical||b.group)){
+      ctx.save();ctx.strokeStyle=risk?pathColors[row.risk][0]:color('critical')||'#c62b48';ctx.lineWidth=2;
+      if(b.group||row.risk==='near')ctx.setLineDash([4,2]);
       const x=x0+b.x;
       if(b.kind==='milestone'){ctx.translate(x+5,mid);ctx.rotate(Math.PI/4);ctx.strokeRect(-6,-6,12,12);}
       else{const h=b.kind==='phase'?10:19;ctx.strokeRect(x-1,mid-h/2,b.w+2,h);}
@@ -176,10 +201,19 @@ function page(data,rows,scale,pageInfo,selectable){
       const {name,x,w,h,top,above,inside}=row.label;
       const labelY=y+top;
       ctx.save();ctx.beginPath();ctx.rect(x0+x,labelY,w,h);ctx.clip();
+      let labelX=x0+x+(inside?4:2);
+      if(row.label.badge){
+        const [,bg,ink]=pathColors[row.risk];
+        ctx.font='600 11px "Segoe UI",Tahoma,sans-serif';
+        const size=Math.ceil(ctx.measureText(row.label.badge).width)+8;
+        ctx.fillStyle=bg;ctx.fillRect(labelX,labelY+(h-15)/2,size,15);
+        text(ctx,row.label.badge,labelX+4,labelY+h/2+4,11,600,ink);
+        labelX+=size+4;
+      }
       if(inside){ctx.shadowColor='#000';ctx.shadowBlur=2;ctx.shadowOffsetY=1;}
-      else{ctx.fillStyle='#fffffff0';ctx.fillRect(x0+x,labelY,w,h);}
+      else{ctx.fillStyle='#fffffff0';ctx.fillRect(labelX-2,labelY,Math.max(0,x0+x+w-labelX+2),h);}
       const size=above?11:12;
-      text(ctx,name,x0+x+(inside?4:2),labelY+(h+size)/2-2,size,600,inside?'#fff':'#20354e');ctx.restore();
+      text(ctx,name,labelX,labelY+(h+size)/2-2,size,600,inside?'#fff':'#20354e');ctx.restore();
     }
     if(row.base){ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=color('baseline');ctx.lineWidth=2;ctx.beginPath();
       ctx.moveTo(x0+row.base.x,mid+10);ctx.lineTo(x0+row.base.x+row.base.w,mid+10);ctx.stroke();ctx.restore();}
@@ -199,6 +233,7 @@ function page(data,rows,scale,pageInfo,selectable){
     ctx.fillStyle='#2874ce';ctx.fillRect(x-17,header,34,13);text(ctx,'Today',x-14,header+10,10,650,'#fff');
   }
   if(cw)legend(ctx,y+27,!!data.curve,data.hasBase);
+  if(data.pathLabel)pathLegend(ctx,y+53);
   return canvas;
 }
 function download(blob,filename){
@@ -208,12 +243,12 @@ const fileName=title=>title.replace(/[<>:"/\\|?*]/g,'-').trim()||'Project Schedu
 export async function exportChart(mode){
   await document.fonts.ready;
   const {readExportGrid}=await import(/* webpackIgnore: true */ '/app.mjs');
-  const data=await readExportGrid(chartLayout,{mode});
-  const total=data.items.reduce((h,r)=>h+r.h,header+footer);
+  const data=await readExportGrid(chartLayout,{mode,png:true});
+  const total=data.items.reduce((h,r)=>h+r.h,header+footer+(data.pathLabel?28:0));
   const scale=Math.min(2,16000/data.width,16000/total,Math.sqrt(24e6/(data.width*total)));
   if(scale<0.5)throw new Error('แผนยาวเกินความละเอียดของ PNG กรุณาเลือก PDF หรือกรองงานก่อนส่งออก');
   const label={gantt:'Split',list:'Grid',timeline:'Timeline'}[mode];
-  const c=page(data,data.items,scale,label);
+  const c=page(data,data.items,scale,data.pathLabel?label+'   •   '+data.pathLabel:label);
   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('สร้างภาพไม่ได้ กรุณาลองส่งออก PDF');
   download(blob,fileName(data.title)+' - '+label+'.png');
